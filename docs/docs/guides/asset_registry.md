@@ -19,14 +19,10 @@ The registry binds to `$IP` so that the policy client can reach it whether the c
 
 ## 1. Get the image
 
-```bash
-docker image inspect mlcommons/pdo_toy_asset_registry:v2 > /dev/null && echo ok
-```
-
-If that fails, build the image (under a minute):
+Pull it from Docker Hub:
 
 ```bash
-bash asset_registry/build.sh --image mlcommons/pdo_toy_asset_registry:v2
+docker pull mlcommons/pdo_toy_asset_registry:v2
 ```
 
 ## 2. Start

@@ -22,14 +22,10 @@ The registry binds to `$IP` so that the policy client can reach it whether the c
 
 ## 1. Get the image
 
-```bash
-docker image inspect mlcommons/pdo_toy_template_registry:v2 > /dev/null && echo ok
-```
-
-If that fails, build the image (under a minute):
+Pull it from Docker Hub:
 
 ```bash
-bash template_registry/build.sh --image mlcommons/pdo_toy_template_registry:v2
+docker pull mlcommons/pdo_toy_template_registry:v2
 ```
 
 The image holds only the app. The credential types and policy cards are read from your checkout when the registry starts.

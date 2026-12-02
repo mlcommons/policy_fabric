@@ -18,26 +18,20 @@ The web app reads assets from the [asset registry](asset_registry.md) and creden
 cd policy_fabric/tools
 ```
 
-## 1. Get the image
+## 1. Get the images
+
+Pull the client, and the guardian images the web app starts, from Docker Hub:
 
 ```bash
-docker image inspect mlcommons/pdo_base_client:v2 > /dev/null && echo ok
+docker pull mlcommons/pdo_base_client:v2
+docker pull mlcommons/toy_guardian:v2
+docker pull mlcommons/toy_inference_guardian:v2
 ```
 
-If that fails, build it. The build compiles the PDO client and the contracts, about 15 minutes on an 8-core machine:
-
-```bash
-bash pdo_client/build.sh \
-    --image mlcommons/pdo_base_client:v2 \
-    --repository https://github.com/mlcommons/pdo-contracts \
-    --branch a4323c18a2f9dc3e54652c0a08c9692b2d13dacc \
-    --families "exchange-contract identity-contract authority-contract rego-contract"
-```
-
-Use the same revision as the [policy engine](policy_engine.md) images. The guardian images (`guardians/*/build.sh`) are built from this image, so rebuild them after it. `docker_build_all.sh` builds everything in the right order.
+`toy_guardian` is the download guardian and `toy_inference_guardian` the inference guardian. The app starts one when an owner registers an asset; pulling them now keeps that registration from waiting on a large download.
 
 !!! warning "The image carries a copy of the web app"
-    The build copies `tools/pdo_client/webapp` from your checkout into the image, and the web app [in a container](#in-a-container) runs that copy. An image built from an older checkout runs the older app: for example, one built before the inference work has no *Inference* guardian to choose from. Rebuild the image after the web app changes. The web app [on the host](#on-the-host) always runs your checkout's code.
+    The web app [in a container](#in-a-container) runs the copy inside the image, not your checkout: changes to `tools/pdo_client/webapp` do not reach it. The web app [on the host](#on-the-host) always runs your checkout's code.
 
 ## 2. Create the users' keys
 

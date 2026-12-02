@@ -21,24 +21,15 @@ cd policy_fabric/tools
 
 ## 1. Get the images
 
-The scripts run `mlcommons/pdo_ledger:v2` and `mlcommons/pdo_services:v2`. Check that you have them:
+The scripts run `mlcommons/pdo_ledger:v2` and `mlcommons/pdo_services:v2`. Pull them from Docker Hub:
 
 ```bash
-docker image inspect mlcommons/pdo_ledger:v2 mlcommons/pdo_services:v2 > /dev/null && echo ok
+docker pull mlcommons/pdo_ledger:v2
+docker pull mlcommons/pdo_services:v2
 ```
 
-If that fails, build them. The build compiles PDO's ledger application and its services, which takes a while:
-
-```bash
-bash policy_engine/build_pdo_images.sh \
-    --ledger-image mlcommons/pdo_ledger:v2 \
-    --services-image mlcommons/pdo_services:v2 \
-    --repository https://github.com/mlcommons/pdo-contracts \
-    --branch a4323c18a2f9dc3e54652c0a08c9692b2d13dacc
-```
-
-!!! warning "One pdo-contracts revision for everything"
-    The revision is the one pinned at the top of `docker_build_all.sh`. Build the [policy client](policy_client.md) image from the same revision. A client and an engine built from different revisions fail at the first contract they create, with an error that does not mention versions.
+!!! warning "Use the same tag everywhere"
+    The `:v2` images of the engine, the [policy client](policy_client.md) and the guardians are built from one pdo-contracts revision. A client and an engine from different revisions fail at the first contract they create, with an error that does not mention versions.
 
 ## 2. Start
 
