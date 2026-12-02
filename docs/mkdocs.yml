@@ -9,6 +9,11 @@ nav:
   - Policy Fabric 101: index.md
   - Hands-On Tutorial — Download: tutorial.md
   - Hands-On Tutorial — Inference: tutorial_inference.md
+  - Run the Components:
+      - Policy Engine: guides/policy_engine.md
+      - Policy Client: guides/policy_client.md
+      - Asset Registry: guides/asset_registry.md
+      - Credential Registry: guides/credential_registry.md
 
 theme:
   name: material
