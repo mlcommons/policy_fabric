@@ -70,7 +70,7 @@ When it finishes, click the forwarded **port 8000** (in the **Ports** tab) to op
 
 ### Running it on your own machines
 
-The [Run the Components](guides/policy_engine.md) guides start each component. The policy engine, the asset registry and the credential registry can each run on a machine of its own. You run the [policy client](guides/policy_client.md): its *Before the tutorials* step creates the data file this tutorial uses. Then follow the steps below in its web app.
+The [Run the Components](guides/policy_engine.md) guides start everything: the policy engine and the registries on one machine, and the [policy client](guides/policy_client.md), which you run, on the same machine or another. The client's *Before the tutorials* step creates the data file this tutorial uses. Then follow the steps below in its web app.
 
 ---
 

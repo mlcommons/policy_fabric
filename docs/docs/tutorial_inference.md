@@ -137,7 +137,7 @@ When it finishes, click the forwarded **port 8000** (in the **Ports** tab) to op
 
 ### Running it on your own machines
 
-The [Run the Components](guides/policy_engine.md) guides start each component. The policy engine, the asset registry and the credential registry can each run on a machine of its own. You run the [policy client](guides/policy_client.md): its *Before the tutorials* step creates the files below and starts the FL server. Either way, **the FL server must already be running** before any cohort is registered: an inference guardian announces itself to it the moment it starts, and a site that never announced is a site no round can reach.
+The [Run the Components](guides/policy_engine.md) guides start everything: the policy engine and the registries on one machine, and the [policy client](guides/policy_client.md), which you run, on the same machine or another. The client's *Before the tutorials* step creates the files below and starts the FL server. Either way, **the FL server must already be running** before any cohort is registered: an inference guardian announces itself to it the moment it starts, and a site that never announced is a site no round can reach.
 
 ### The files this tutorial uses
 
