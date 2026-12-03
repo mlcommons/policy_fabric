@@ -7,15 +7,15 @@ It is a small Django app with SQLite, in `tools/asset_registry/`. It is a toy: t
 ## Requirements
 
 - Docker, or Python 3.10+ to run it without Docker.
-- Port 8001 free.
-- A checkout of this repository. Every command below runs from its `tools/` folder:
+- Port 8001 free, and reachable from the policy client's machine.
+- A checkout of this repository. Every command below runs from its `tools/` folder, with `IP` set to this machine's address as the policy client's machine reaches it:
 
 ```bash
 cd policy_fabric/tools
 IP=$(hostname -I | awk '{print $1}')
 ```
 
-The registry binds to `$IP` so that the policy client can reach it whether the client runs in a container or not.
+That is the first address `hostname -I` lists; set `IP` to another of this machine's addresses if that is the one the policy client reaches. The registry binds to `$IP`.
 
 ## 1. Get the image
 
@@ -33,7 +33,7 @@ nohup bash asset_registry/run_docker.sh \
     --interface $IP --port 8001 > /tmp/pdo_asset_registry.log 2>&1 &
 ```
 
-The container is named `asset_registry_container`. `docker_start_registries.sh` starts this registry and the [credential registry](credential_registry.md) together, with the same settings.
+The container is named `asset_registry_container`. On a machine that also runs the [credential registry](credential_registry.md), `docker_start_registries.sh` starts both, with the same settings.
 
 ??? note "Without Docker"
     ```bash
@@ -47,11 +47,18 @@ The container is named `asset_registry_container`. `docker_start_registries.sh` 
 
 ## 3. Check it works
 
+The first command waits for the server to start:
+
 ```bash
+until curl -sf -o /dev/null http://$IP:8001/api/assets/; do sleep 2; done
 curl -s http://$IP:8001/api/assets/
 ```
 
 A new registry answers `[]`.
+
+## 4. Give the policy client its address
+
+Send whoever runs the [policy client](policy_client.md) this registry's URL, `http://$IP:8001`.
 
 ## API
 

@@ -10,13 +10,22 @@ The web app reads assets from the [asset registry](asset_registry.md) and creden
 ## Requirements
 
 - Linux with Docker.
-- The [policy engine](policy_engine.md), the [asset registry](asset_registry.md) and the [credential registry](credential_registry.md) running on this machine. The start scripts below look for them at the addresses and files those guides use.
+- The [policy engine](policy_engine.md), the [asset registry](asset_registry.md) and the [credential registry](credential_registry.md) running, each on this machine or on another. From whoever runs them you need:
+    - the engine's address and its two files, `networkcert.pem` and `site.toml` (step 4 of [its guide](policy_engine.md)). Put the files in `~/policy_engine/`;
+    - the asset registry's URL;
+    - the credential registry's URL.
+- This machine able to reach the engine on its ports (6600, 7001–7005, 7101–7105 and 7201–7205) and the registries on theirs (8001 and 8002).
 - Port 8000 free.
-- A checkout of this repository. Every command below runs from its `tools/` folder:
+- A checkout of this repository. Every command below runs from its `tools/` folder, with the addresses you were given:
 
 ```bash
 cd policy_fabric/tools
+ENGINE=<the engine's address>
+ASSET_REGISTRY=<the asset registry's URL>             # http://<its address>:8001
+CREDENTIAL_REGISTRY=<the credential registry's URL>   # http://<its address>:8002
 ```
+
+A component that runs on this machine as well has this machine's address. If the engine is one of them, copy its two files into `~/policy_engine/` all the same, as step 4 of its guide does.
 
 ## 1. Get the images
 
@@ -46,14 +55,19 @@ This writes a key pair per user into `/tmp/pdo_keys`: `user1` to `user5`, `data_
 
 ## 3. Start the web app
 
-Use one of the two ways below. Both run the same app against the same engine and registries.
+Use one of the two ways below. Both run the same app against the same engine and registries, named by the same arguments. The code calls the credential registry the *template registry*, hence `--template-registry-url`.
 
 ### In a container
 
 Nothing to install on the host:
 
 ```bash
-nohup bash docker_start_webapp.sh > /tmp/pdo_webapp.log 2>&1 &
+nohup bash docker_start_webapp.sh \
+    --ledger-url http://$ENGINE:6600 \
+    --cert-path ~/policy_engine/networkcert.pem \
+    --site-toml ~/policy_engine/site.toml \
+    --asset-registry-url $ASSET_REGISTRY \
+    --template-registry-url $CREDENTIAL_REGISTRY > /tmp/pdo_webapp.log 2>&1 &
 ```
 
 The web app runs in the container `policies_web_client`. A container cannot start other containers, so when the app needs a guardian it writes the command into `tools/pdo_scratch/guardian_requests/`, and `docker_start_webapp.sh`, which keeps running on the host, runs it. The guardians' output goes to `tools/pdo_scratch/guardian_requests/guardian_deploy.log`.
@@ -74,18 +88,26 @@ sudo chown -R "$(id -u):$(id -g)" /pdo_install /pdo-contracts
 Then start it:
 
 ```bash
-nohup bash start_webapp.sh > /tmp/pdo_webapp.log 2>&1 &
+nohup bash start_webapp.sh \
+    --ledger-url http://$ENGINE:6600 \
+    --cert-path ~/policy_engine/networkcert.pem \
+    --site-toml ~/policy_engine/site.toml \
+    --asset-registry-url $ASSET_REGISTRY \
+    --template-registry-url $CREDENTIAL_REGISTRY > /tmp/pdo_webapp.log 2>&1 &
 ```
 
 The guardians' output goes to `/tmp/pdo_scratch/guardian_run.log`.
 
 ### When it is ready
 
-Either way, the app is ready when it answers on port 8000, usually within a minute. Its log then says `Bootstrap complete.`:
+Either way, the app answers on port 8000 within a minute or two. It is ready if its log then says `Bootstrap complete.`:
 
 ```bash
 until curl -s -o /dev/null http://127.0.0.1:8000/; do sleep 2; done
+grep 'Bootstrap complete' /tmp/pdo_webapp.log
 ```
+
+If the `grep` prints nothing, the app answers but could not register the engine's services: see [Troubleshooting](#troubleshooting).
 
 Open <http://127.0.0.1:8000>. The app listens on `127.0.0.1` only. To use another port, set `WEBAPP_PORT`, for example `WEBAPP_PORT=8080 nohup bash docker_start_webapp.sh ...`.
 
@@ -97,12 +119,11 @@ Open <http://127.0.0.1:8000>. The app listens on `127.0.0.1` only. To use anothe
 To check the PDO client against the engine without the web app, run the contracts' own command-line test in a throwaway container. It takes about two minutes and prints `All tests passed` near the end:
 
 ```bash
-IP=$(hostname -I | awk '{print $1}')
 bash pdo_client/docker/run_cli.sh \
     -i mlcommons/pdo_base_client:v2 \
-    -c /tmp/pdo_ledger/ccf/keys/networkcert.pem \
-    -s /tmp/pdo_services/services/etc/site.toml \
-    -H $IP -l http://$IP:6600 2>&1 | grep -v '^tput'
+    -c ~/policy_engine/networkcert.pem \
+    -s ~/policy_engine/site.toml \
+    -H $ENGINE -l http://$ENGINE:6600 2>&1 | grep -v '^tput'
 ```
 
 ## Before the tutorials
@@ -151,8 +172,10 @@ The first is the download guardian, the second the inference guardians and their
 
 | Symptom | Cause |
 | --- | --- |
-| `Not a file: /tmp/pdo_ledger/ccf/keys/networkcert.pem (has the policy engine finished starting?)` | start the [policy engine](policy_engine.md) first, and wait for its `site.toml` |
+| `Not a file: ~/policy_engine/networkcert.pem` (or `site.toml`) | get the engine's two files from whoever runs it ([policy engine](policy_engine.md), step 4) |
+| no `Bootstrap complete.` in `/tmp/pdo_webapp.log`, and an error for `$ENGINE` such as `ConnectTimeoutError` | this machine cannot reach the engine on its ports, or the engine is not running. Once `curl http://$ENGINE:7101/info` answers from this machine, [stop](#stop) the app and start it again |
 | `No PDO client at PDO_INSTALL_ROOT=/pdo_install` | on the host, copy the client out of the image first (step 3) |
 | the Identity menu is empty | no keys in `/tmp/pdo_keys`; run step 2, then restart the app |
-| every page fails, or creating a wallet fails | the app cannot reach the engine or a registry; read `/tmp/pdo_webapp.log` |
+| every page fails, or creating a wallet fails | the app cannot reach the engine or a registry; read `/tmp/pdo_webapp.log`. From this machine, `curl http://$ENGINE:7101/info`, `curl $ASSET_REGISTRY/api/assets/` and `curl $CREDENTIAL_REGISTRY/api/policies/` must all answer |
+| the app worked, then every contract it creates fails | the engine was restarted: it is a new network with a new certificate. Get its new files, then restart the app (step 3) |
 | `Replication task failed for request number N` | a storage service did not answer in time; see the [policy engine](policy_engine.md#troubleshooting) guide |

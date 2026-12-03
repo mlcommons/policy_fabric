@@ -1,5 +1,29 @@
 set -e
-INTERFACE="$(hostname -I | awk '{print $1}')"
+INTERFACE=""
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") --interface ADDRESS
+
+Start the ledger, then the services, on this machine.
+
+Options:
+  -n, --interface ADDRESS  This machine's address, as the policy client's machine
+                           reaches it. The ledger and every service bind to it,
+                           and site.toml lists the services at it (required)
+  -h, --help               Show this help and exit
+EOF
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -n|--interface) INTERFACE="$2"; shift 2 ;;
+        -h|--help)      usage; exit 0 ;;
+        *)              echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
+    esac
+done
+
+[ -n "$INTERFACE" ] || { echo "Missing required option: -n/--interface" >&2; usage >&2; exit 1; }
 
 rm -rf /tmp/pdo_ledger
 rm -rf /tmp/pdo_services

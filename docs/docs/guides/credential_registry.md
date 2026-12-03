@@ -10,15 +10,15 @@ It is the Django app in `tools/template_registry/`, which the code calls the *te
 ## Requirements
 
 - Docker, or Python 3.10+ to run it without Docker.
-- Port 8002 free.
-- A checkout of this repository. Every command below runs from its `tools/` folder:
+- Port 8002 free, and reachable from the policy client's machine.
+- A checkout of this repository. Every command below runs from its `tools/` folder, with `IP` set to this machine's address as the policy client's machine reaches it:
 
 ```bash
 cd policy_fabric/tools
 IP=$(hostname -I | awk '{print $1}')
 ```
 
-The registry binds to `$IP` so that the policy client can reach it whether the client runs in a container or not.
+That is the first address `hostname -I` lists; set `IP` to another of this machine's addresses if that is the one the policy client reaches. The registry binds to `$IP`.
 
 ## 1. Get the image
 
@@ -48,7 +48,7 @@ grep seeded /tmp/pdo_template_registry.log
 
 This prints `seeded N credential template(s)`, `seeded M policy template(s)` and `Template registry seeded.`
 
-`docker_start_registries.sh` starts this registry and the [asset registry](asset_registry.md) together, with the same settings.
+On a machine that also runs the [asset registry](asset_registry.md), `docker_start_registries.sh` starts both, with the same settings.
 
 ??? note "Without Docker"
     ```bash
@@ -64,12 +64,19 @@ This prints `seeded N credential template(s)`, `seeded M policy template(s)` and
 
 ## 3. Check it works
 
+The server starts a few seconds after the `seeded` lines. The first command waits for it:
+
 ```bash
+until curl -sf -o /dev/null http://$IP:8002/api/policies/; do sleep 2; done
 curl -s http://$IP:8002/api/credentials/ | python3 -c 'import json, sys; print(len(json.load(sys.stdin)), "credential types")'
 curl -s http://$IP:8002/api/policies/ | python3 -c 'import json, sys; print(len(json.load(sys.stdin)), "policy cards")'
 ```
 
 The counts match the schemas in `credentials/` and the `policy.rego` files under `policy_cards/`.
+
+## 4. Give the policy client its address
+
+Send whoever runs the [policy client](policy_client.md) this registry's URL, `http://$IP:8002`.
 
 ## API
 

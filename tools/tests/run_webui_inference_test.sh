@@ -124,7 +124,8 @@ if [ -z "$NO_SETUP" ]; then
     bash docker_generate_user_keys.sh
 
     echo "==> Starting the policy engine (ledger + services)"
-    nohup bash docker_start_policy_engine.sh > /tmp/pdo_engine.log 2>&1 &
+    HOST_IP="$(hostname -I | awk '{print $1}')"
+    nohup bash docker_start_policy_engine.sh --interface "$HOST_IP" > /tmp/pdo_engine.log 2>&1 &
 
     echo "==> Waiting for the ledger"
     wait_for "the ledger" 600 test -f /tmp/pdo_ledger/ccf/keys/networkcert.pem
@@ -134,7 +135,6 @@ if [ -z "$NO_SETUP" ]; then
 
     echo "==> Starting the asset and template registries"
     nohup bash docker_start_registries.sh > /tmp/pdo_registries.log 2>&1 &
-    HOST_IP="$(hostname -I | awk '{print $1}')"
     wait_for "the asset registry" 180 curl -sf "http://$HOST_IP:8001/api/assets/"
     wait_for "the template registry" 180 curl -sf "http://$HOST_IP:8002/api/policies/"
 
@@ -159,7 +159,12 @@ if [ -z "$NO_SETUP" ]; then
     # failing a step that had nothing wrong with it.
     echo "==> Starting the webapp (bare metal, driving $PDO_INSTALL_ROOT)"
     WEBAPP_PORT="$PORT" FL_SERVER_PORT="$FL_PORT" WEBAPP_NORELOAD=1 \
-        nohup bash start_webapp.sh > /tmp/pdo_webapp.log 2>&1 &
+        nohup bash start_webapp.sh \
+            --ledger-url "http://$HOST_IP:6600" \
+            --cert-path /tmp/pdo_ledger/ccf/keys/networkcert.pem \
+            --site-toml /tmp/pdo_services/services/etc/site.toml \
+            --asset-registry-url "http://$HOST_IP:8001" \
+            --template-registry-url "http://$HOST_IP:8002" > /tmp/pdo_webapp.log 2>&1 &
     wait_for "the webapp" 300 curl -sf "http://127.0.0.1:${PORT}/"
 fi
 

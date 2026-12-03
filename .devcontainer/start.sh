@@ -102,7 +102,9 @@ echo "==> Generating user keys"
 bash docker_generate_user_keys.sh
 
 echo "==> Starting the policy engine (ledger + services)"
-bash docker_start_policy_engine.sh
+# Everything runs in this codespace, so every component is at its address.
+HOST_IP="$(hostname -I | awk '{print $1}')"
+bash docker_start_policy_engine.sh --interface "$HOST_IP"
 
 # The services container writes site.toml once every enclave service is
 # registered; the webapp needs that file to configure its PDO client.
@@ -128,7 +130,12 @@ wait_for "the FL server" 120 curl -sf http://localhost:7920/info
 
 echo "==> Starting the webapp (with the guardian deploy watcher)"
 export CSRF_TRUSTED_ORIGINS="https://*.app.github.dev,https://*.githubpreview.dev"
-nohup bash docker_start_webapp.sh > /tmp/pdo_webapp.log 2>&1 &
+nohup bash docker_start_webapp.sh \
+    --ledger-url "http://$HOST_IP:6600" \
+    --cert-path /tmp/pdo_ledger/ccf/keys/networkcert.pem \
+    --site-toml /tmp/pdo_services/services/etc/site.toml \
+    --asset-registry-url "http://$HOST_IP:8001" \
+    --template-registry-url "http://$HOST_IP:8002" > /tmp/pdo_webapp.log 2>&1 &
 
 echo "==> Giving the WebUI a moment to come up on port 8000"
 sleep 10
