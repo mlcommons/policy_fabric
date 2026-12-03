@@ -7,7 +7,7 @@ The policy engine and the two registries run on one machine. The [policy client]
 | `ccf_container` | the engine's ledger, a one-node CCF network | 6600 |
 | `services_container` | the engine's 5 provisioning, 5 enclave and 5 storage services | 7001–7005, 7101–7105, 7201–7205 |
 | `asset_registry_container` | the asset registry: the assets anyone can use | 8001 |
-| `template_registry_container` | the credential registry: the credential types and policy cards | 8002 |
+| `template_registry_container` | the credential registry: the credential types, policy cards and policy components | 8002 |
 
 The engine is a [Private Data Objects](https://github.com/hyperledger-labs/private-data-objects) (PDO) deployment. Contracts run on the enclave services, the ledger records them and every state change, and the storage services hold their state. The registries are toys, without authentication.
 
@@ -27,14 +27,14 @@ That is the first address `hostname -I` lists; if the client reaches this machin
 ## 1. Get the images
 
 ```bash
-docker pull mlcommons/pdo_ledger:v2
-docker pull mlcommons/pdo_services:v2
-docker pull mlcommons/pdo_toy_asset_registry:v2
-docker pull mlcommons/pdo_toy_template_registry:v2
+docker pull mlcommons/pdo_ledger:v3
+docker pull mlcommons/pdo_services:v3
+docker pull mlcommons/pdo_toy_asset_registry:v3
+docker pull mlcommons/pdo_toy_template_registry:v3
 ```
 
 !!! warning "Use the same tag everywhere"
-    The `:v2` images of the engine, the policy client and the guardians are built from one pdo-contracts revision. A client and an engine from different revisions fail at the first contract they create, with an error that does not mention versions.
+    The `:v3` images of the engine, the policy client and the guardians are built from one pdo-contracts revision. A client and an engine from different revisions fail at the first contract they create, with an error that does not mention versions.
 
 ## 2. Start
 
@@ -43,7 +43,7 @@ bash docker_start_policy_engine.sh --interface $IP
 bash docker_start_registries.sh --interface $IP
 ```
 
-Each script returns once all it started answers, the engine within a minute or two, or fails with the end of a container's log. The credential registry loads the credential types in `credentials/` and the policy cards in `policy_cards/`; to add one, add its file or folder there and run the second script again.
+Each script returns once all it started answers, the engine within a minute or two, or fails with the end of a container's log. The credential registry loads the credential types in `credentials/`, the policy cards in `policy_cards/` and the policy components in `policy_components/`; to add one, add its file or folder there and run the second script again.
 
 ## 3. Give the policy client what it needs
 

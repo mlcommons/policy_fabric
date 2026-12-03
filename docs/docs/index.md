@@ -223,7 +223,7 @@ Policy Fabric operationalizes the architecture argued for in an accompanying pos
 
 ### Academic Citation
 
-The architecture is described in the position paper "Decentralized AI Governance Must Decouple Policy Processing from Capability Enforcement" (submitted to NeurIPS 2026). The submission is anonymized for peer review, so author and venue details are placeholders until publication; update this entry once the paper is public.
+The architecture is described in the position paper "Decentralized AI Governance Must Decouple Policy Processing from Capability Enforcement" (NeurIPS 2026, Position Paper Track).
 
 ```
 @inproceedings{kassem2026decentralized,

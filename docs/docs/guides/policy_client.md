@@ -1,6 +1,6 @@
 # Run the Policy Client
 
-The policy client is what people use to work with the policy engine. One image, `mlcommons/pdo_base_client:v2`, holds both its parts:
+The policy client is what people use to work with the policy engine. One image, `mlcommons/pdo_base_client:v3`, holds both its parts:
 
 - the **PDO client**: the Python libraries and the compiled contracts (wallets, issuers, policy agents, tokens) that create and call contracts on the policy engine;
 - the **web app**, which the [tutorials](../tutorial.md) click through. It reads assets, credential types and policy cards from the registries, and when an owner registers an asset it starts the asset's guardian, in its own container.
@@ -20,9 +20,9 @@ ENGINE=<the address of the engine's machine>
 ## 1. Get the images
 
 ```bash
-docker pull mlcommons/pdo_base_client:v2
-docker pull mlcommons/toy_guardian:v2             # the download guardian
-docker pull mlcommons/toy_inference_guardian:v2   # the inference guardian
+docker pull mlcommons/pdo_base_client:v3
+docker pull mlcommons/toy_guardian:v3             # the download guardian
+docker pull mlcommons/toy_inference_guardian:v3   # the inference guardian
 ```
 
 ## 2. Create the users' keys
@@ -56,7 +56,7 @@ The app runs in the container `policies_web_client`, from the copy of the web ap
     `start_webapp.sh` takes the same arguments and runs your checkout's web app on the host, where it starts guardians itself (their output goes to `/tmp/pdo_scratch/guardian_run.log`). It needs Ubuntu 22.04, whose `/usr/bin/python3.10` the PDO client expects, and the client at `/pdo_install` and `/pdo-contracts`, copied out of the image:
 
     ```bash
-    CID=$(docker create --entrypoint bash mlcommons/pdo_base_client:v2)
+    CID=$(docker create --entrypoint bash mlcommons/pdo_base_client:v3)
     sudo rm -rf /pdo_install /pdo-contracts
     sudo docker cp "$CID:/pdo_install"   /pdo_install
     sudo docker cp "$CID:/pdo-contracts" /pdo-contracts
@@ -71,7 +71,7 @@ In the navbar, open **Identity** and pick `data_user`. The app creates that user
 To check the PDO client against the engine without the web app, run the contracts' command-line test. It takes about two minutes and prints `All tests passed` near the end:
 
 ```bash
-bash pdo_client/docker/run_cli.sh -i mlcommons/pdo_base_client:v2 \
+bash pdo_client/docker/run_cli.sh -i mlcommons/pdo_base_client:v3 \
     -c ~/policy_engine/networkcert.pem -s ~/policy_engine/site.toml \
     -H $ENGINE -l http://$ENGINE:6600 2>&1 | grep -v '^tput'
 ```
@@ -85,7 +85,7 @@ bash make_tutorial_files.sh
 nohup bash start_fl_server.sh > /tmp/pdo_fl_server.log 2>&1 &
 ```
 
-Then follow the [download](../tutorial.md) or the [inference](../tutorial_inference.md) tutorial from Part 1.
+Then follow the [download](../tutorial.md) or the [inference](../tutorial_inference.md) tutorial from Part 1, and after the download one, the [ethics approval](../tutorial_irb.md) one.
 
 ## When the policy engine restarts
 
