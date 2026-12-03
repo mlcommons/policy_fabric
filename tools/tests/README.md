@@ -137,7 +137,7 @@ that quietly ran at one hospital would look like a pass.
 /tmp/pdo_webui_artifacts/run_4x.mp4  the same thing, watchable
 /tmp/pdo_webapp.log                  the webapp's own log
 /tmp/pdo_fl_server.log               every client joining, and which client each round's jobs went to
-/tmp/pdo_engine.log                  ledger + enclave services
+docker logs ccf_container            the ledger (and services_container: the enclave services)
 /tmp/pdo_scratch/guardian_run.log    what each guardian printed as it came up
 ```
 

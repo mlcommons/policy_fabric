@@ -104,18 +104,14 @@ bash docker_generate_user_keys.sh
 echo "==> Starting the policy engine (ledger + services)"
 # Everything runs in this codespace, so every component is at its address.
 HOST_IP="$(hostname -I | awk '{print $1}')"
+# The engine keeps its state between starts, but the webapp below starts empty,
+# and the services are tied to an address this codespace need not keep. So the
+# engine starts empty too.
+bash docker_reset_policy_engine.sh
 bash docker_start_policy_engine.sh --interface "$HOST_IP"
 
-# The services container writes site.toml once every enclave service is
-# registered; the webapp needs that file to configure its PDO client.
-echo "==> Waiting for the enclave services"
-wait_for "the enclave services" 600 test -f /tmp/pdo_services/services/etc/site.toml
-
 echo "==> Starting the asset and template registries"
-bash docker_start_registries.sh
-# Both registries are small Django apps whose images are already local by now,
-# so a short fixed pause covers the two of them.
-sleep 10
+bash docker_start_registries.sh --interface "$HOST_IP"
 
 echo "==> Creating the tutorial files"
 bash make_tutorial_files.sh

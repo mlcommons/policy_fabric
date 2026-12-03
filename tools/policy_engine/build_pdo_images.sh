@@ -59,6 +59,11 @@ git submodule update --init --recursive
 PDO_SOURCE_ROOT=$TMP_PDO_CONTRACTS_DIR/private-data-objects
 cd $PDO_SOURCE_ROOT
 git checkout -B tmp_branch
+# The PDO fixes this deployment needs, each described at the top of its patch.
+# Committed, because PDO's docker build clones this branch.
+git apply --index $SCRIPT_DIR/patches/*.patch
+git -c user.name="policy_fabric build" -c user.email=build@localhost \
+    commit -q -m "Apply policy_fabric's PDO patches"
 cp $SCRIPT_DIR/make.loc $PDO_SOURCE_ROOT/docker/
 
 # Build the pdo images

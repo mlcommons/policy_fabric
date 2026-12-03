@@ -8,7 +8,7 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
 
-Run the template_registry container.
+Start the template_registry container, and return.
 
 Options:
   -i, --image IMAGE           Docker image to run (required)
@@ -52,8 +52,9 @@ POLICY_CARDS_ABS="$( cd "$POLICY_CARDS_DIR" 2>/dev/null && pwd )" || { echo "Mis
 # one's seeded templates.
 docker rm -f template_registry_container >/dev/null 2>&1 || true
 
-docker run --rm --user "$(id -u):0" --name template_registry_container \
+# Not --rm: a container that stops on an error keeps its log.
+docker run -d --user "$(id -u):0" --name template_registry_container \
     -p $INTERFACE:$PORT:8000 \
     -v "$CREDENTIALS_ABS":/templates/credentials:ro \
     -v "$POLICY_CARDS_ABS":/templates/policy_cards:ro \
-    $TEMPLATE_REGISTRY_IMAGE
+    $TEMPLATE_REGISTRY_IMAGE > /dev/null
