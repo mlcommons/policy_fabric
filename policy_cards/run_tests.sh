@@ -40,7 +40,8 @@ for duo in \
     not-for-profit-organisation-use-only \
     not-for-profit-non-commercial-use-only \
     FL/inference-institution-specific-restriction \
-    FL/inference-disease-specific-research; do
+    FL/inference-disease-specific-research \
+    FL/inference-script-hash-approval; do
     echo "== testing ${duo} =="
     if ! "$opa" test "${here}/${duo}" -v; then
         status=1

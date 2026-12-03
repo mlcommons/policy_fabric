@@ -28,15 +28,18 @@ the runner gets the code to hand to the FL server.
 
 Each policy stands on its own and is selected on its own merits.
 
+- **FL-SH** — [`inference-script-hash-approval/`](inference-script-hash-approval/)
+  requires only a trusted `ScriptHashCredential` for the exact application
+  artifact. Uses `Script` only; no intended-use or requester credentials.
 - **FL-IS** — [`inference-institution-specific-restriction/`](inference-institution-specific-restriction/)
   governs who may run code here and that they stand behind it. Uses `User` and
   `Script`.
 - **FL-DS** — [`inference-disease-specific-research/`](inference-disease-specific-research/)
   governs what the code declares it is for. Uses `Script` only.
 
-Each adapts the same-named DUO in the parent folder. FL-IS keeps the institution
-constraint and adds the tie between requester and script; FL-DS keeps the disease
-scope and moves the declaration onto the script, since that is what runs.
+FL-IS and FL-DS adapt the same-named DUOs in the parent folder. FL-IS keeps the
+institution constraint and adds the tie between requester and script; FL-DS keeps
+the disease scope and moves the declaration onto the script, since that is what runs.
 
 ## Self-issued ownership
 
@@ -59,6 +62,7 @@ key tree.
 ## Testing
 
 ```bash
+opa test inference-script-hash-approval -v
 opa test inference-institution-specific-restriction -v
 opa test inference-disease-specific-research -v
 ./run_combination_test.sh
@@ -71,17 +75,21 @@ their operations are merged into one capability.
 in isolation and then combining the results the way `rego_policy_agent` does — the
 only way to exercise it without deploying the contract.
 
-Both policies are also exercised against a live deployment, end to end through the
+FL-DS and FL-IS are also exercised against a live deployment, end to end through the
 web UI, by `tools/tests/run_webui_inference_test.sh` — the automation of
 [the inference tutorial](../../docs/docs/tutorial_inference.md), whose two parts
 are FL-DS and FL-IS.
+
+FL-SH has standalone Rego tests. Live PDO credential verification and Guardian
+execution for that policy remain to be validated; see its
+[README](inference-script-hash-approval/README.md).
 
 ## Each site chooses for itself
 
 Nothing about these policies is federation-wide, and that is the point. Each data
 holder attaches its own policy agent contract to its own asset, with its own
 policy data, its own trusted issuers, and its own choice of *which* of these
-policies to apply — one, the other, or both. A round over several sites asks each
+policies to apply — one policy or a combination. A round over several sites asks each
 of them separately and gets a separate verdict.
 
 The tutorial is exactly that: Hospital A attaches FL-DS alone and never asks who
