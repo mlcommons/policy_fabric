@@ -245,7 +245,7 @@ test itself).
 | Thing | Check |
 | --- | --- |
 | Docker, ~20GB under `/var/lib/docker` | `df -h /var/lib/docker` |
-| the images at `:v3` | `docker images \| grep mlcommons` — build with `tools/docker_build_all.sh` (comment out the `docker push` lines at the bottom first) |
+| the images at `:v3` | `docker images \| grep mlcommons` — pull them from Docker Hub, or build them with `tools/docker_build_all.sh` (comment out the `docker push` lines at the bottom first) |
 | a bare-metal PDO client | section 4 |
 | Google Chrome | `google-chrome --version`; selenium fetches its own driver |
 | `Xvfb` | `which Xvfb` — **without it the run passes with no video**, which is not a pass for the purpose you were given |
