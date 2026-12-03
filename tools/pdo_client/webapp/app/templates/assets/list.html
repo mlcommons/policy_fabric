@@ -65,6 +65,9 @@
              modal opens, cloning #use-role-template for each. -->
         <div id="use-roles"></div>
 
+        <!-- What the chosen wallets hold, can get on the way, or have to ask for. -->
+        <div id="use-checklist" class="hidden"></div>
+
         <div class="form-actions">
             <button type="submit" class="btn btn-primary" id="use-submit">Use</button>
             <button type="button" class="btn"
@@ -117,5 +120,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/checklist.js"></script>
 <script src="/static/js/assets_list.js"></script>
 {% endblock %}

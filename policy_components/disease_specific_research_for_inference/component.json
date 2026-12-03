@@ -1,0 +1,29 @@
+{
+  "name": "DiseaseSpecificResearchForInference",
+  "group": "card",
+  "summary": "The card component of Disease Specific Research for inference (DUO_0000007). The script declares a use for a disease the owner allows. Decides about the script.",
+  "inputs": {
+    "intendedDataUse": {
+      "type": "IntendedDataUseCredential",
+      "about": "script",
+      "role": "Script",
+      "claims": [
+        "useOnlyFor.diseases"
+      ]
+    }
+  },
+  "output": {
+    "type": "Decision",
+    "about": "script",
+    "parameters": []
+  },
+  "policy_data": {
+    "allowedDiseases": {
+      "type": "array of strings",
+      "description": "Allowed MONDO disease codes. An IntendedDataUseCredential qualifies if any entry of claims.useOnlyFor.diseases is in this list."
+    }
+  },
+  "card": "FL/inference-disease-specific-research",
+  "duo": "DUO_0000007",
+  "changes_from_today": []
+}

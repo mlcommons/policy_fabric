@@ -78,14 +78,14 @@ echo "==> Pulling images (first run only; this can take a few minutes)"
 PULL_PIDS=()
 PULL_IMAGES=()
 for img in \
-    mlcommons/pdo_ledger:v2 \
-    mlcommons/pdo_services:v2 \
-    mlcommons/pdo_base_client:v2 \
-    mlcommons/pdo_toy_asset_registry:v2 \
-    mlcommons/pdo_toy_template_registry:v2 \
-    mlcommons/toy_guardian:v2 \
-    mlcommons/toy_inference_guardian:v2 \
-    mlcommons/pdo_fl_server:v2 ; do
+    mlcommons/pdo_ledger:v3 \
+    mlcommons/pdo_services:v3 \
+    mlcommons/pdo_base_client:v3 \
+    mlcommons/pdo_toy_asset_registry:v3 \
+    mlcommons/pdo_toy_template_registry:v3 \
+    mlcommons/toy_guardian:v3 \
+    mlcommons/toy_inference_guardian:v3 \
+    mlcommons/pdo_fl_server:v3 ; do
     docker pull --quiet "$img" >/dev/null &
     PULL_PIDS+=("$!")
     PULL_IMAGES+=("$img")
@@ -102,18 +102,16 @@ echo "==> Generating user keys"
 bash docker_generate_user_keys.sh
 
 echo "==> Starting the policy engine (ledger + services)"
-bash docker_start_policy_engine.sh
-
-# The services container writes site.toml once every enclave service is
-# registered; the webapp needs that file to configure its PDO client.
-echo "==> Waiting for the enclave services"
-wait_for "the enclave services" 600 test -f /tmp/pdo_services/services/etc/site.toml
+# Everything runs in this codespace, so every component is at its address.
+HOST_IP="$(hostname -I | awk '{print $1}')"
+# The engine keeps its state between starts, but the webapp below starts empty,
+# and the services are tied to an address this codespace need not keep. So the
+# engine starts empty too.
+bash docker_reset_policy_engine.sh
+bash docker_start_policy_engine.sh --interface "$HOST_IP"
 
 echo "==> Starting the asset and template registries"
-bash docker_start_registries.sh
-# Both registries are small Django apps whose images are already local by now,
-# so a short fixed pause covers the two of them.
-sleep 10
+bash docker_start_registries.sh --interface "$HOST_IP"
 
 echo "==> Creating the tutorial files"
 bash make_tutorial_files.sh
@@ -128,7 +126,12 @@ wait_for "the FL server" 120 curl -sf http://localhost:7920/info
 
 echo "==> Starting the webapp (with the guardian deploy watcher)"
 export CSRF_TRUSTED_ORIGINS="https://*.app.github.dev,https://*.githubpreview.dev"
-nohup bash docker_start_webapp.sh > /tmp/pdo_webapp.log 2>&1 &
+nohup bash docker_start_webapp.sh \
+    --ledger-url "http://$HOST_IP:6600" \
+    --cert-path /tmp/pdo_ledger/ccf/keys/networkcert.pem \
+    --site-toml /tmp/pdo_services/services/etc/site.toml \
+    --asset-registry-url "http://$HOST_IP:8001" \
+    --template-registry-url "http://$HOST_IP:8002" > /tmp/pdo_webapp.log 2>&1 &
 
 echo "==> Giving the WebUI a moment to come up on port 8000"
 sleep 10

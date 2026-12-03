@@ -1,0 +1,72 @@
+{
+  "version": 4,
+  "name": "Population Origins or Ancestry Research Only",
+  "nodes": {
+    "project_membership": {
+      "component": "project_membership",
+      "inputs": {
+        "team": {
+          "from": "presented"
+        },
+        "ownership": {
+          "from": "presented"
+        }
+      },
+      "policy_data": {}
+    },
+    "population_origins_or_ancestry_research_only": {
+      "component": "population_origins_or_ancestry_research_only",
+      "inputs": {
+        "projectMembership": {
+          "from": "node",
+          "node": "project_membership",
+          "accept_presented": true
+        },
+        "intendedDataUse": {
+          "from": "presented"
+        },
+        "agreement": {
+          "from": "presented"
+        }
+      },
+      "policy_data": {}
+    },
+    "channel_key": {
+      "component": "channel_key",
+      "inputs": {
+        "key": {
+          "from": "presented"
+        }
+      },
+      "policy_data": {}
+    },
+    "allow_if_all": {
+      "component": "allow_if_all",
+      "inputs": {
+        "decisions": {
+          "from": "nodes",
+          "nodes": [
+            "population_origins_or_ancestry_research_only",
+            "channel_key"
+          ]
+        }
+      },
+      "policy_data": {}
+    }
+  },
+  "capability": {
+    "operation": "do_download",
+    "decision": "allow_if_all",
+    "parameters": [
+      "channel_key"
+    ]
+  },
+  "trusted_issuers": {
+    "AgreementCredential": [],
+    "IntendedDataUseCredential": [],
+    "ProjectMembershipCredential": [],
+    "ProjectOwnershipCredential": [],
+    "TeamCredential": [],
+    "publicKeyCredential": []
+  }
+}

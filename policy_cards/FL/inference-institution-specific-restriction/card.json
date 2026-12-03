@@ -1,0 +1,5 @@
+{
+  "code": "FL-IS",
+  "name": "Institution-specific inference",
+  "rule": "The requester is a member of an institution you allow, and owns the script they bring."
+}

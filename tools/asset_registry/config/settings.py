@@ -45,7 +45,9 @@ STATIC_URL = "static/"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        # In its own folder, which the container mounts from a volume, so
+        # that the assets outlive the container.
+        "NAME": BASE_DIR / "data" / "db.sqlite3",
     }
 }
 

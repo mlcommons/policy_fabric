@@ -1,124 +1,104 @@
-# Policy Card — FL-IS (Institution Specific Restriction, inference)
+# Policy Card — FL-IS Institution-Specific Restriction, for inference
 
-Authored against the Policy Fabric Policy Card template (`duos/policy_schema.txt`).
+Authored against the Policy Fabric Policy Card template: the numbered sections below.
 
 ---
 
 ## 1  Identification
 
 - **id:** `card.fl.inference-0000028-is`
-- **version:** 1.0.0
+- **version:** 3.0.0
 - **status:** draft
-- **title:** Institution Specific Restriction for inference (FL-IS)
-- **description:** Permit an inference run over the dataset when the requester
-  belongs to an approved institution and the code to be run is one the requester
-  has claimed as their own.
+- **title:** Institution-specific inference (FL-IS)
+- **description:** Permit an inference run only for a member of an allowed
+  institution who owns the script they bring.
 - **author:** MLCommons
 - **contact:** —
 
 ## 2  Scope & Target
 
-- **target.asset:** the dataset the data owner exposes for federated inference.
-- **target.operations:** `inference`.
-- **Out of scope:** what the requester does with the metrics an inference run
-  returns; the substance or purpose of the script beyond its identity and its owner.
+- **target.asset:** the dataset the data owner exposes for controlled access.
+- **target.guardians:** `inference`.
+- **Out of scope:** what the requester does with the metrics a run returns.
 
 ## 3  Version History
 
-| Version | Date       | Author    | Status | Summary of change                                        |
-|---------|------------|-----------|--------|----------------------------------------------------------|
-| 1.0.0   | 2026-08-20 | MLCommons | draft  | Initial card, adapting DUO_0000028 IS to inference runs.  |
+| Version | Date       | Author    | Status   | Summary of change                                      |
+|---------|------------|-----------|----------|--------------------------------------------------------|
+| 1.0.0   | 2026-08-20 | MLCommons | draft    | Initial card, adapting DUO_0000028 IS to inference runs. |
+| 2.0.0   | 2026-10-02 | MLCommons | draft    | One Rego file reading one credential per holder; rule-based authorities joined the chains, and a delivery module issued the capability. |
+| 3.0.0   | 2026-11-10 | MLCommons | draft | A graph of policy components. |
 
 ## 4  Summary & Intent
 
-The dataset stays where it is and a script is run against it in place, so the
-governing question is not only who is asking but also what will run. The requester
-presents an `AffiliationCredential` naming an approved institution, a
-`publicKeyCredential` carrying the public key results are returned to, and a
-`WalletVerifyingKeyCredential` binding their wallet to the key it is registered
-with. The script presents a `ScriptHashCredential` giving its content digest and a
-`ScriptOwnershipCredential` in which a wallet claims the script.
+**Rule type:** Permission (constraint) · **Outcomes:** allow / deny
 
-All five must line up on one wallet and one script: the affiliation, the channel key
-and the wallet key describe the same wallet; that wallet is the one claiming the
-script; and the digest describes that same script. The requester therefore stands
-behind the code as well as the request.
+**Rule:** The requester is a member of an institution you allow, and owns the script they bring.
 
-- **Governance objective:** restrict inference over the asset to requesters
-  affiliated with an approved institution, running code they have claimed as
-  their own.
+The requester is a member of an allowed institution and owns the script: the ScriptOwnershipCredential is signed by the requester's own wallet, and checked against the key its WalletVerifyingKeyCredential attests. Decides about the script.
+
+The card is a graph of policy components: each takes credentials, presented or produced by the
+components before it, and outputs one of its own or a decision. AllowIfAll joins the card
+component's decision with ScriptDigest's, and the graph's capability makes it into `do_inference`.
+
+- **Governance objective:** restrict inference to code its requester stands
+  behind, from approved institutions.
 
 ## 5  Declarative Representation
 
 ```text
-Permission: run inference over the target dataset
-  Assignee:  the requester (subject of the presented requester credentials)
-  Conditions (all must hold):
-    - an AffiliationCredential states isMemberOf ∈ allowedInstitutions
-    - a publicKeyCredential supplies the requester's channel public key
-    - a WalletVerifyingKeyCredential supplies the requester's wallet verifying key
-    - a ScriptOwnershipCredential names that same wallet as the script's owner
-    - a ScriptHashCredential gives the digest of that same script
-    - the requester credentials share one subject; the script credentials share one subject
-  On grant:  a capability naming the channel key and the approved script digest
-  Otherwise: denied
+Permission: use the target dataset through its guardian
+  Assignee:  the requester
+  Conditions (all must hold), as the graph checks them:
+    - InstitutionSpecificRestrictionForInference: The requester is a member of an allowed institution and owns the script: the ScriptOwnershipCredential is signed by the requester's own wallet, and checked against the key its WalletVerifyingKeyCredential attests.
+    - the script has the digest the request names: a ScriptHashCredential about it carries it
+    - each presented credential is from an authority the owner accepts for its type, except the one the requester's own wallet signs, checked against its attested key
+  On grant:  do_inference for the digest of the script the request names
+  Otherwise: deny
 ```
 
-## 6  Associated Credentials
+## 6  Associated Credentials (Evidence Requirements)
 
-| Credential type                | Claims consumed | Required |
-|--------------------------------|-----------------|----------|
-| `AffiliationCredential`        | `isMemberOf`    | yes      |
-| `publicKeyCredential`          | `key`           | yes      |
-| `WalletVerifyingKeyCredential` | `verifying_key` | yes      |
-| `ScriptOwnershipCredential`    | `ownedBy`       | yes      |
-| `ScriptHashCredential`         | `scriptHash`    | yes      |
+Every type resolves to a schema in [`credentials/`](../../../credentials/).
 
-The three requester credentials must share one subject, and the two script
-credentials must share one subject. The `ownedBy` claim must name the requester's
-wallet, and the ownership credential must come from that same wallet.
+| Role | Credential | About | Claims read |
+|---|---|---|---|
+| User | Affiliation (`AffiliationCredential`) | the requester | `isMemberOf` |
+| Script | Script digest (`ScriptHashCredential`) | the script | `scriptHash` |
+| Script | Script ownership (`ScriptOwnershipCredential`) | the script | `issuer`, `ownedBy`; signed by the requester's own wallet, checked against its attested key |
+| User | Wallet key (`WalletVerifyingKeyCredential`) | the requester | `verifying_key` |
 
 ## 7  Reference Values Schema
 
-```json
-{
-  "allowedInstitutions": ["list of strings"]
-}
-```
-
-- `allowedInstitutions` — the institutions whose members may run inference over
-  this asset, each named by its identifier.
+- **InstitutionSpecificRestrictionForInference · `allowedInstitutions`** (array of strings): Allowed institution identifiers. An AffiliationCredential qualifies if claims.isMemberOf is in this list.
 
 ## 8  Capability Granted
 
-```json
-{
-  "name": "do_inference",
-  "parameters": {
-    "channel_key": "<requester public key>",
-    "script_digest": "<approved script digest>"
-  }
-}
-```
-
-- `channel_key` — the public key the requester receives results on, taken from the
-  `publicKeyCredential`.
-- `script_digest` — the digest of the approved script, taken from the
-  `ScriptHashCredential`. The Asset Guardian compares it against the code actually
-  presented for execution, so a capability granted for one script cannot be used to
-  run another.
+`do_inference` for the digest of the script the request names, made by the graph's capability from AllowIfAll's decision. With several cards on one
+asset, their graphs compose into one whose AllowIfAll takes every card's decision, so it issues
+`do_inference` only when every card holds for the same script.
 
 ## 9  Codified Representation
 
-The executable rules are in [`policy.rego`](policy.rego), with unit tests in
-[`policy_test.rego`](policy_test.rego). The module allows only when a single wallet
-is affiliated with an approved institution, owns the script, and supplies a channel
-key, and the script's digest is stated for that same script.
+The card is [`graph.json`](graph.json), a graph of the components in
+[`policy_components/`](../../../policy_components/), each a Rego component with
+its own unit tests and `component.json`:
+
+| Policy Component | What it checks |
+|---|---|
+| InstitutionSpecificRestrictionForInference | The requester is a member of an allowed institution and owns the script: the ScriptOwnershipCredential is signed by the requester's own wallet, and checked against the key its WalletVerifyingKeyCredential attests. Decides about the script. |
+| ScriptDigest | The script has the digest the request names. Decides about the script and admits that script_digest, which do_inference takes. |
+| AllowIfAll | Allows when every decision it takes allows and, for each parameter they name, they admit a value in common. Its parameters are the values all of them admit; a parameter a decision leaves out, it does not restrict. |
+
+[`graph_tests.json`](graph_tests.json) states the decisions the
+graph must reach; the contract and the card tests (`policy_components/run_tests.sh`) run
+them.
 
 ## 10  Legal & Disclaimers
 
-- **Reference implementation.** This card is part of a demonstration of the
-  Policy Fabric decoupling architecture and ships without warranty.
-- **Scope.** The card governs the access decision only. It makes no claim about
-  what happens to results after an inference run, and adopting it does not by
-  itself establish conformance with any external requirement.
+Reference-implementation status: this card, its graph and its components are a reference
+implementation provided as-is. You are responsible for verifying its accuracy and
+fitness for your use case before relying on it — it is not a certified or legally
+reviewed compliance control. Do not use this card or policy to protect sensitive
+data (e.g., health, medical, genetic, or other legally regulated personal data)
+without independent legal and security review.

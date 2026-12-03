@@ -1,0 +1,5 @@
+{
+  "code": "PS",
+  "name": "Project-specific restriction",
+  "rule": "The requester works on a project you approved."
+}

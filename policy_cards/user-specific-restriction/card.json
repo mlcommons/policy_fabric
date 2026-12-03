@@ -1,0 +1,5 @@
+{
+  "code": "US",
+  "name": "User-specific restriction",
+  "rule": "The requester's platform account is approved by id, account type or profile status."
+}

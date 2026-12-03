@@ -1,0 +1,5 @@
+{
+  "code": "RTN",
+  "name": "Return to database or resource",
+  "rule": "The requester accepted to return derived data and handles results securely."
+}

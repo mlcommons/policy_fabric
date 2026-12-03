@@ -1,116 +1,103 @@
-# Policy Card — DUO_0000026 US (User Specific Restriction)
+# Policy Card — DUO_0000026 US (User-Specific Restriction)
 
-Authored against the Policy Fabric Policy Card template (`duos/policy_schema.txt`).
+Authored against the Policy Fabric Policy Card template: the numbered sections below.
 
 ---
 
 ## 1  Identification
 
 - **id:** `card.duo.0000026-us`
-- **version:** 1.0.0
+- **version:** 3.0.0
 - **status:** released
-- **title:** User Specific Restriction (DUO_0000026 US)
-- **description:** Grant access only when the requester's platform account meets at
-  least one of the data owner's eligibility criteria (approved user, allowed
-  account type, or required profile status).
+- **title:** User-specific restriction (DUO_0000026 US)
+- **description:** Grant access only to requesters whose platform account the
+  data owner approved.
 - **author:** MLCommons
 - **contact:** —
 
 ## 2  Scope & Target
 
 - **target.asset:** the dataset the data owner exposes for controlled access.
-- **target.operations:** `download`.
+- **target.guardians:** `download`.
 - **Out of scope:** any control over the asset after it is delivered
   (redistribution, retention).
 
 ## 3  Version History
 
-| Version | Date       | Author                        | Status   | Summary of change                                      |
-|---------|------------|-------------------------------|----------|--------------------------------------------------------|
-| 1.0.0   | 2026-07-15 | MLCommons                     | released | Initial policy card authored from the US policy.       |
+| Version | Date       | Author    | Status   | Summary of change                                      |
+|---------|------------|-----------|----------|--------------------------------------------------------|
+| 1.0.0   | 2026-07-15 | MLCommons | released | Initial policy card authored from the US policy.       |
+| 2.0.0   | 2026-10-02 | MLCommons | released | One Rego file reading one credential per holder; rule-based authorities joined the chains, and a delivery module issued the capability. |
+| 3.0.0   | 2026-11-10 | MLCommons | released | A graph of policy components. |
 
 ## 4  Summary & Intent
 
-Access to the dataset is limited to eligible users. The requester presents a
-`UserPlatformCredential` describing their platform account, together with a
-`publicKeyCredential` carrying the public key their data is delivered to; both are
-issued to the **same subject**. Access is granted when the account satisfies at
-least one eligibility route the data owner configured — an approved user
-identifier, an allowed account type, or a required profile status.
+**Rule type:** Permission (constraint) · **Outcomes:** allow / deny
 
-- **Governance objective:** restrict download of the asset to requesters whose
-  platform account meets the configured eligibility criteria.
+**Rule:** The requester's platform account is approved by id, account type or profile status.
+
+The requester's platform account belongs to an approved user, is of an allowed account type, or has a profile status the owner accepts. Decides about the requester.
+
+The card is a graph of policy components: each takes credentials, presented or produced by the
+components before it, and outputs one of its own or a decision. AllowIfAll joins the card
+component's decision with ChannelKey's, and the graph's capability makes it into `do_download`.
+
+- **Governance objective:** restrict use of the asset to approved platform
+  users.
 
 ## 5  Declarative Representation
 
 ```text
-Permission: download the target dataset
-  Assignee:  the requester (subject of the presented credentials)
-  Conditions (all must hold):
-    - a UserPlatformCredential satisfies at least one route:
-        userId ∈ approvedUsers  OR  accountType ∈ allowedAccountTypes  OR  profileStatus ∈ requiredProfileStatuses
-    - a publicKeyCredential provides the requester's delivery key (claim: key)
-    - both credentials are issued to the same subject
-  On grant:  operation "do_download", with the data encrypted to that key
+Permission: use the target dataset through its guardian
+  Assignee:  the requester
+  Conditions (all must hold), as the graph checks them:
+    - UserSpecificRestriction: The requester's platform account belongs to an approved user, is of an allowed account type, or has a profile status the owner accepts.
+    - the requester holds the session key the request names: a publicKeyCredential about them carries it
+    - each presented credential is from an authority the owner accepts for its type
+  On grant:  do_download, encrypted to the requester's session key (the key in their publicKeyCredential)
   Otherwise: deny
 ```
 
 ## 6  Associated Credentials (Evidence Requirements)
 
-Every type resolves to a schema in [`../../credentials/`](../../credentials/).
+Every type resolves to a schema in [`credentials/`](../../credentials/).
 
-| Credential type          | Claims consumed                       | Required |
-|--------------------------|---------------------------------------|----------|
-| `UserPlatformCredential` | `userId`, `accountType`, `profileStatus` | yes   |
-| `publicKeyCredential`    | `key`                                 | yes      |
-
-Both credentials must be issued to the same subject.
+| Role | Credential | About | Claims read |
+|---|---|---|---|
+| User | Platform account (`UserPlatformCredential`) | the requester | `userId`, `accountType`, `profileStatus` |
+| User | Session key (`publicKeyCredential`) | the requester | `key` |
 
 ## 7  Reference Values Schema
 
-Reference values the data owner configures (see
-[`policy_data_schema.json`](policy_data_schema.json)):
-
-```json
-{
-  "approvedUsers": ["list of approved user identifiers"],
-  "allowedAccountTypes": ["list of allowed account types"],
-  "requiredProfileStatuses": ["list of accepted profile statuses"]
-}
-```
-
-Each list is one eligibility route (matched against `UserPlatformCredential.userId`,
-`.accountType`, and `.profileStatus` respectively); a requester qualifies by
-satisfying any one of them.
+- **UserSpecificRestriction · `approvedUsers`** (array of strings): Route 1: approved user identifiers, matched against UserPlatformCredential claims.userId.
+- **UserSpecificRestriction · `allowedAccountTypes`** (array of strings): Route 2: allowed account types, matched against claims.accountType.
+- **UserSpecificRestriction · `requiredProfileStatuses`** (array of strings): Route 3: accepted profile statuses, matched against claims.profileStatus. An alternative route, not an extra requirement.
 
 ## 8  Capability Granted
 
-On success the card grants the operation below, which the Asset Guardian
-enforces without interpreting policy logic:
-
-```json
-{
-  "operation": {
-    "name": "do_download",
-    "parameters": { "channel_key": "<requester public key>" }
-  }
-}
-```
-
-- **operation:** `do_download` — the guardian operation invoked on success.
-- **parameters.channel_key:** the `key` claim of the requester's
-  `publicKeyCredential`; the guardian encrypts the delivered data to it.
+`do_download`, encrypted to the requester's session key (the key in their `publicKeyCredential`), made by the graph's capability from AllowIfAll's decision. With several cards on one
+asset, their graphs compose into one whose AllowIfAll takes every card's decision, so it issues
+`do_download` only when every card holds for the same requester.
 
 ## 9  Codified Representation
 
-The policy is codified in Rego: [`policy.rego`](policy.rego), with unit tests in
-[`policy_test.rego`](policy_test.rego). It evaluates to allow when the same subject
-holds a `UserPlatformCredential` satisfying an eligibility route and a
-`publicKeyCredential`, and returns the granted operation of section 8.
+The card is [`graph.json`](graph.json), a graph of the components in
+[`policy_components/`](../../policy_components/), each a Rego component with
+its own unit tests and `component.json`:
+
+| Policy Component | What it checks |
+|---|---|
+| UserSpecificRestriction | The requester's platform account belongs to an approved user, is of an allowed account type, or has a profile status the owner accepts. Decides about the requester. |
+| ChannelKey | The requester holds the channel key the request names, the key the download is encrypted to. Decides about the requester and admits that channel_key, which do_download takes. |
+| AllowIfAll | Allows when every decision it takes allows and, for each parameter they name, they admit a value in common. Its parameters are the values all of them admit; a parameter a decision leaves out, it does not restrict. |
+
+[`graph_tests.json`](graph_tests.json) states the decisions the
+graph must reach; the contract and the card tests (`policy_components/run_tests.sh`) run
+them.
 
 ## 10  Legal & Disclaimers
 
-Reference-implementation status: this card and its Rego policy are a reference
+Reference-implementation status: this card, its graph and its components are a reference
 implementation provided as-is. You are responsible for verifying its accuracy and
 fitness for your use case before relying on it — it is not a certified or legally
 reviewed compliance control. Do not use this card or policy to protect sensitive

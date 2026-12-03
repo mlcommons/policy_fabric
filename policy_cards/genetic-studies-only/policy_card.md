@@ -1,124 +1,108 @@
 # Policy Card — DUO_0000016 GSO (Genetic Studies Only)
 
-Authored against the Policy Fabric Policy Card template (`duos/policy_schema.txt`).
+Authored against the Policy Fabric Policy Card template: the numbered sections below.
 
 ---
 
 ## 1  Identification
 
 - **id:** `card.duo.0000016-gso`
-- **version:** 1.0.0
+- **version:** 3.0.0
 - **status:** released
-- **title:** Genetic Studies Only (DUO_0000016 GSO)
-- **description:** Grant access only when a project's intended-use approval is a
-  permitted genetic or genotype study purpose, and the requester is bound to that
-  project as a member of the owning PI's team.
+- **title:** Genetic studies only (DUO_0000016 GSO)
+- **description:** Grant access only for genetic studies.
 - **author:** MLCommons
 - **contact:** —
 
 ## 2  Scope & Target
 
 - **target.asset:** the dataset the data owner exposes for controlled access.
-- **target.operations:** `download`.
+- **target.guardians:** `download`.
 - **Out of scope:** any control over the asset after it is delivered
   (redistribution, retention).
 
 ## 3  Version History
 
-| Version | Date       | Author                        | Status   | Summary of change                                      |
-|---------|------------|-------------------------------|----------|--------------------------------------------------------|
-| 1.0.0   | 2026-07-15 | MLCommons                     | released | Initial policy card authored from the GSO policy.      |
+| Version | Date       | Author    | Status   | Summary of change                                      |
+|---------|------------|-----------|----------|--------------------------------------------------------|
+| 1.0.0   | 2026-07-15 | MLCommons | released | Initial policy card authored from the GSO policy.      |
+| 2.0.0   | 2026-10-02 | MLCommons | released | One Rego file reading one credential per holder; rule-based authorities joined the chains, and a delivery module issued the capability. |
+| 3.0.0   | 2026-11-10 | MLCommons | released | A graph of policy components: the chain is joined in the policy, and a joined credential an owner accepts may be presented instead. |
 
 ## 4  Summary & Intent
 
-Access to the dataset is limited to genetic and genotype studies. A project's
-`IntendedDataUseCredential` declares the purposes the project is approved to
-pursue; access is granted only when at least one of those purposes is in the
-`allowedPurposes` set the data owner configured. The requester is tied to the
-project through a chain: their `TeamCredential` names the PI whose
-`ProjectOwnershipCredential` names the project the `IntendedDataUseCredential` is
-about. The requester's `TeamCredential`, `AgreementCredential`, and
-`publicKeyCredential` are issued to the **same subject**, so a single party is on
-the team, has accepted the terms, and owns the key the data is encrypted to.
+**Rule type:** Permission (constraint) · **Outcomes:** allow / deny
 
-- **Governance objective:** restrict download of the asset to projects whose
-  approved intended use is a permitted genetic or genotype study purpose.
+**Rule:** The requester's research is a genetic study.
+
+The requester's project intends to use the data for a genetic study purpose the owner allows, and the requester accepted the terms. Decides about the requester.
+
+The card is a graph of policy components: each takes credentials, presented or produced by the
+components before it, and outputs one of its own or a decision. AllowIfAll joins the card
+component's decision with ChannelKey's, and the graph's capability makes it into `do_download`.
+
+- **Governance objective:** restrict use of the asset to genetic studies.
 
 ## 5  Declarative Representation
 
 ```text
-Permission: download the target dataset
-  Assignee:  the requester (subject of the TeamCredential / AgreementCredential / publicKeyCredential)
-  Conditions (all must hold):
-    - an IntendedDataUseCredential declares  useOnlyFor.purposes ∩ allowedPurposes ≠ ∅
-    - a ProjectOwnershipCredential shows a PI owns that project (Owns)
-    - a TeamCredential places the requester on that PI's team (MemberOfTeamOf)
-    - the requester presents an AgreementCredential (accepted terms)
-    - a publicKeyCredential provides the requester's delivery key (claim: key)
-    - the team, agreement, and public-key credentials share one subject
-  On grant:  operation "do_download", with the data encrypted to that key
+Permission: use the target dataset through its guardian
+  Assignee:  the requester
+  Conditions (all must hold), as the graph checks them:
+    - ProjectMembership: The requester is on the team of a PI who owns a project.
+    - GeneticStudiesOnly: The requester's project intends to use the data for a genetic study purpose the owner allows, and the requester accepted the terms.
+    - the requester holds the session key the request names: a publicKeyCredential about them carries it
+    - each presented credential is from an authority the owner accepts for its type
+  On grant:  do_download, encrypted to the requester's session key (the key in their publicKeyCredential)
   Otherwise: deny
 ```
 
 ## 6  Associated Credentials (Evidence Requirements)
 
-Every type resolves to a schema in [`../../credentials/`](../../credentials/).
+Every type resolves to a schema in [`credentials/`](../../credentials/).
 
-| Credential type              | Claims consumed          | Required |
-|------------------------------|--------------------------|----------|
-| `IntendedDataUseCredential`  | `useOnlyFor.purposes`    | yes      |
-| `ProjectOwnershipCredential` | `Owns`                   | yes      |
-| `TeamCredential`             | `MemberOfTeamOf`         | yes      |
-| `AgreementCredential`        | `agreementInfo`          | yes      |
-| `publicKeyCredential`        | `key`                    | yes      |
+| Role | Credential | About | Claims read |
+|---|---|---|---|
+| User | Project ownership (`ProjectOwnershipCredential`) | the PI | `Owns` |
+| User | Team membership (`TeamCredential`) | the requester | `MemberOfTeamOf` |
+| User | Accepted terms (`AgreementCredential`) | the requester | none |
+| User | Intended data use (`IntendedDataUseCredential`) | the project | `useOnlyFor.purposes` |
+| User | Session key (`publicKeyCredential`) | the requester | `key` |
 
-The team, agreement, and public-key credentials must be issued to the same
-subject (the requester); the ownership and intended-use credentials link that
-requester's PI to the governed project.
+A credential the graph also accepts presented, from an authority the owner accepts for it, stands in for the components that would produce it:
+
+- Project membership (`ProjectMembershipCredential`) about the requester, in place of ProjectMembership's.
 
 ## 7  Reference Values Schema
 
-Reference values the data owner configures (see
-[`policy_data_schema.json`](policy_data_schema.json)):
-
-```json
-{
-  "allowedPurposes": ["list of allowed purpose terms"]
-}
-```
-
-`allowedPurposes` is the set of purpose terms (as they appear in
-`IntendedDataUseCredential.useOnlyFor.purposes`) for which access is permitted.
+- **GeneticStudiesOnly · `allowedPurposes`** (array of strings): Purpose terms the owner allows (meant to be genetic/genotype study purposes). An IntendedDataUseCredential qualifies if any entry of claims.useOnlyFor.purposes is in this list.
 
 ## 8  Capability Granted
 
-On success the card grants the operation below, which the Asset Guardian
-enforces without interpreting policy logic:
-
-```json
-{
-  "operation": {
-    "name": "do_download",
-    "parameters": { "channel_key": "<requester public key>" }
-  }
-}
-```
-
-- **operation:** `do_download` — the guardian operation invoked on success.
-- **parameters.channel_key:** the `key` claim of the requester's
-  `publicKeyCredential`; the guardian encrypts the delivered data to it.
+`do_download`, encrypted to the requester's session key (the key in their `publicKeyCredential`), made by the graph's capability from AllowIfAll's decision. With several cards on one
+asset, their graphs compose into one whose AllowIfAll takes every card's decision, so it issues
+`do_download` only when every card holds for the same requester.
 
 ## 9  Codified Representation
 
-The policy is codified in Rego: [`policy.rego`](policy.rego), with unit tests in
-[`policy_test.rego`](policy_test.rego). It evaluates to allow when a project's
-intended-use purposes include an allowed purpose and the ownership/team chain
-binds the requester to that project, and returns the granted operation of
-section 8.
+The card is [`graph.json`](graph.json), a graph of the components in
+[`policy_components/`](../../policy_components/), each a Rego component with
+its own unit tests and `component.json`:
+
+| Policy Component | What it checks |
+|---|---|
+| ProjectMembership | The requester is on the team of a PI who owns a project. Checks that the ProjectOwnershipCredential is about the PI the TeamCredential names (MemberOfTeamOf); outputs the project, for the requester. |
+| GeneticStudiesOnly | The requester's project intends to use the data for a genetic study purpose the owner allows, and the requester accepted the terms. Decides about the requester. |
+| ChannelKey | The requester holds the channel key the request names, the key the download is encrypted to. Decides about the requester and admits that channel_key, which do_download takes. |
+| AllowIfAll | Allows when every decision it takes allows and, for each parameter they name, they admit a value in common. Its parameters are the values all of them admit; a parameter a decision leaves out, it does not restrict. |
+
+[`graph_tests.json`](graph_tests.json) states the decisions the
+graph must reach; the contract and the card tests (`policy_components/run_tests.sh`) run
+them.
 
 ## 10  Legal & Disclaimers
 
-Reference-implementation status: this card and its Rego policy are a reference
+Reference-implementation status: this card, its graph and its components are a reference
 implementation provided as-is. You are responsible for verifying its accuracy and
 fitness for your use case before relying on it — it is not a certified or legally
 reviewed compliance control. Do not use this card or policy to protect sensitive

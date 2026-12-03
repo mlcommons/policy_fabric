@@ -1,117 +1,101 @@
 # Policy Card — DUO_0000024 MOR (Publication Moratorium)
 
-Authored against the Policy Fabric Policy Card template (`duos/policy_schema.txt`).
+Authored against the Policy Fabric Policy Card template: the numbered sections below.
 
 ---
 
 ## 1  Identification
 
 - **id:** `card.duo.0000024-mor`
-- **version:** 1.0.0
+- **version:** 3.0.0
 - **status:** released
-- **title:** Publication Moratorium (DUO_0000024 MOR)
-- **description:** Grant access under a publication moratorium: the requester must
-  accept the required terms and run on a compute environment attested to handle
-  results securely so the embargo can be honoured.
+- **title:** Publication moratorium (DUO_0000024 MOR)
+- **description:** Grant access only to a requester who accepted the moratorium
+  terms and handles results securely.
 - **author:** MLCommons
 - **contact:** —
 
 ## 2  Scope & Target
 
 - **target.asset:** the dataset the data owner exposes for controlled access.
-- **target.operations:** `download`.
-- **Out of scope:** enforcement of the moratorium period itself after delivery;
-  the card governs the download decision, not when results are eventually
-  published.
+- **target.guardians:** `download`.
+- **Out of scope:** any control over the asset after it is delivered
+  (redistribution, retention).
 
 ## 3  Version History
 
-| Version | Date       | Author                        | Status   | Summary of change                                      |
-|---------|------------|-------------------------------|----------|--------------------------------------------------------|
-| 1.0.0   | 2026-07-15 | MLCommons                     | released | Initial policy card authored from the MOR policy.      |
+| Version | Date       | Author    | Status   | Summary of change                                      |
+|---------|------------|-----------|----------|--------------------------------------------------------|
+| 1.0.0   | 2026-07-15 | MLCommons | released | Initial policy card authored from the MOR policy.      |
+| 2.0.0   | 2026-10-02 | MLCommons | released | One Rego file reading one credential per holder; rule-based authorities joined the chains, and a delivery module issued the capability. |
+| 3.0.0   | 2026-11-10 | MLCommons | released | A graph of policy components. |
 
 ## 4  Summary & Intent
 
-Access to the dataset is subject to a publication moratorium. The requester
-presents an `AgreementCredential` accepting the `requiredDocumentID` the data
-owner configured, together with a `publicKeyCredential` carrying the delivery key;
-both are issued to the **same subject**. A `ComputeEnvironmentCredential` must
-attest that the compute environment handles results securely, which is the
-condition that lets the moratorium be honoured.
+**Rule type:** Obligation (duty) · **Outcomes:** allow / deny
 
-- **Governance objective:** allow download only to requesters who accept the terms
-  and run in a compute environment attested to handle results securely.
+**Rule:** The requester accepted your moratorium terms and handles results securely.
+
+The requester accepted the terms document the owner requires, and a compute environment attests that it handles results securely. Decides about the requester.
+
+The card is a graph of policy components: each takes credentials, presented or produced by the
+components before it, and outputs one of its own or a decision. AllowIfAll joins the card
+component's decision with ChannelKey's, and the graph's capability makes it into `do_download`.
+
+- **Governance objective:** hold publications back until the moratorium ends.
 
 ## 5  Declarative Representation
 
 ```text
-Permission: download the target dataset
-  Assignee:  the requester (subject of the AgreementCredential / publicKeyCredential)
-  Conditions (all must hold):
-    - an AgreementCredential accepts the required terms document (agreementInfo.documentID = requiredDocumentID)
-    - a publicKeyCredential provides the requester's delivery key (claim: key), same subject as the agreement
-    - a ComputeEnvironmentCredential attests hasComputeProfile.profile.SecureHandlingOfResults = true
-  On grant:  operation "do_download", with the data encrypted to that key
+Permission: use the target dataset through its guardian
+  Assignee:  the requester
+  Conditions (all must hold), as the graph checks them:
+    - PublicationMoratorium: The requester accepted the terms document the owner requires, and a compute environment attests that it handles results securely.
+    - the requester holds the session key the request names: a publicKeyCredential about them carries it
+    - each presented credential is from an authority the owner accepts for its type
+  On grant:  do_download, encrypted to the requester's session key (the key in their publicKeyCredential)
   Otherwise: deny
 ```
 
 ## 6  Associated Credentials (Evidence Requirements)
 
-Every type resolves to a schema in [`../../credentials/`](../../credentials/).
+Every type resolves to a schema in [`credentials/`](../../credentials/).
 
-| Credential type              | Claims consumed                                | Required |
-|------------------------------|------------------------------------------------|----------|
-| `AgreementCredential`        | `agreementInfo.documentID`                     | yes      |
-| `ComputeEnvironmentCredential` | `hasComputeProfile.profile.SecureHandlingOfResults` | yes      |
-| `publicKeyCredential`        | `key`                                          | yes      |
-
-The agreement and public-key credentials are issued to the same subject (the
-requester); the compute-environment credential attests the node the work runs on.
+| Role | Credential | About | Claims read |
+|---|---|---|---|
+| User | Accepted terms (`AgreementCredential`) | the requester | `agreementInfo.documentID` |
+| User | Compute environment (`ComputeEnvironmentCredential`) | the compute node | `hasComputeProfile.profile.SecureHandlingOfResults` |
+| User | Session key (`publicKeyCredential`) | the requester | `key` |
 
 ## 7  Reference Values Schema
 
-Reference values the data owner configures (see
-[`policy_data_schema.json`](policy_data_schema.json)):
-
-```json
-{
-  "requiredDocumentID": "DID of the terms document the requester must accept"
-}
-```
-
-`requiredDocumentID` is the identifier of the terms document the requester's
-`AgreementCredential` must accept (as it appears in
-`AgreementCredential.agreementInfo.documentID`).
+- **PublicationMoratorium · `requiredDocumentID`** (string): Identifier of the terms document the requester must have accepted; compared for equality with AgreementCredential.agreementInfo.documentID. If the key is missing, nothing qualifies and access is denied.
 
 ## 8  Capability Granted
 
-On success the card grants the operation below, which the Asset Guardian
-enforces without interpreting policy logic:
-
-```json
-{
-  "operation": {
-    "name": "do_download",
-    "parameters": { "channel_key": "<requester public key>" }
-  }
-}
-```
-
-- **operation:** `do_download` — the guardian operation invoked on success.
-- **parameters.channel_key:** the `key` claim of the requester's
-  `publicKeyCredential`; the guardian encrypts the delivered data to it.
+`do_download`, encrypted to the requester's session key (the key in their `publicKeyCredential`), made by the graph's capability from AllowIfAll's decision. With several cards on one
+asset, their graphs compose into one whose AllowIfAll takes every card's decision, so it issues
+`do_download` only when every card holds for the same requester.
 
 ## 9  Codified Representation
 
-The policy is codified in Rego: [`policy.rego`](policy.rego), with unit tests in
-[`policy_test.rego`](policy_test.rego). It evaluates to allow when the same subject
-holds an `AgreementCredential` accepting the required terms and a
-`publicKeyCredential`, and a `ComputeEnvironmentCredential` attests secure handling
-of results, and returns the granted operation of section 8.
+The card is [`graph.json`](graph.json), a graph of the components in
+[`policy_components/`](../../policy_components/), each a Rego component with
+its own unit tests and `component.json`:
+
+| Policy Component | What it checks |
+|---|---|
+| PublicationMoratorium | The requester accepted the terms document the owner requires, and a compute environment attests that it handles results securely. Decides about the requester. |
+| ChannelKey | The requester holds the channel key the request names, the key the download is encrypted to. Decides about the requester and admits that channel_key, which do_download takes. |
+| AllowIfAll | Allows when every decision it takes allows and, for each parameter they name, they admit a value in common. Its parameters are the values all of them admit; a parameter a decision leaves out, it does not restrict. |
+
+[`graph_tests.json`](graph_tests.json) states the decisions the
+graph must reach; the contract and the card tests (`policy_components/run_tests.sh`) run
+them.
 
 ## 10  Legal & Disclaimers
 
-Reference-implementation status: this card and its Rego policy are a reference
+Reference-implementation status: this card, its graph and its components are a reference
 implementation provided as-is. You are responsible for verifying its accuracy and
 fitness for your use case before relying on it — it is not a certified or legally
 reviewed compliance control. Do not use this card or policy to protect sensitive

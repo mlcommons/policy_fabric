@@ -1,0 +1,66 @@
+The ledger verifies enclave signatures with a verifier made from the enclave's
+stored verifying key, rather than with one from a cache in memory.
+
+register_enclave filled that cache, and add_enclave_to_contract, ccl_initialize
+and ccl_update read it. A ledger that restarts and recovers its network keeps
+the registered enclaves but starts with an empty cache, so the first contract
+created or updated after a restart dereferenced a null verifier and crashed the
+ledger (a segfault in libpdoenc). The key is in the enclave's record, so the
+verifier is made from it where it is used.
+
+--- a/ledgers/ccf/transaction_processor/pdo_tp.cpp
++++ b/ledgers/ccf/transaction_processor/pdo_tp.cpp
+@@ -404,13 +404,11 @@
+                     HTTP_STATUS_BAD_REQUEST, ccf::errors::InvalidInput, "Invalid PDO payload signature");
+             }
+ 
+-            //store the data in the KV store
++            //store the data in the KV store. Its signatures are verified with a
++            //verifier made from the stored key: a cache of verifiers filled here
++            //would be empty after the ledger restarts.
+             enclave_view->put(in.verifying_key, new_enclave);
+ 
+-            //create signature verifier for this enclave and cache it
+-            const auto public_key_pem = crypto::Pem(in.verifying_key);
+-            this->enclave_pubk_verifier[in.verifying_key] = crypto::make_public_key(public_key_pem);
+-
+             return ccf::make_success(true);
+         };
+ 
+@@ -544,7 +542,7 @@
+                 }
+ 
+                 //verify enclave signature
+-                if (!verify_enclave_signature_add_enclave(enclave_info_temp.signature, this->enclave_pubk_verifier[enclave_r.value().verifying_key], \
++                if (!verify_enclave_signature_add_enclave(enclave_info_temp.signature, crypto::make_public_key(crypto::Pem(enclave_r.value().verifying_key)), \
+                     contract_info.contract_creator_verifying_key_PEM, in.contract_id, enclave_info_temp.provisioning_key_state_secret_pairs, \
+                     enclave_info_temp.encrypted_state_encryption_key)){
+ 
+@@ -632,7 +630,7 @@
+                     in.metadata_hash,
+                     contract_info.contract_creator_verifying_key_PEM,
+                     in.contract_enclave_signature,
+-                    this->enclave_pubk_verifier[enclave_r.value().verifying_key]))
++                    crypto::make_public_key(crypto::Pem(enclave_r.value().verifying_key))))
+             {
+                 return ccf::make_error(
+                     HTTP_STATUS_BAD_REQUEST, ccf::errors::InvalidInput, "Invalid enclave signature for contract state initialize operation");
+@@ -738,7 +736,7 @@
+                     contract_info.contract_code_hash,
+                     state_update_info,
+                     in.contract_enclave_signature,
+-                    this->enclave_pubk_verifier[enclave_r.value().verifying_key]))
++                    crypto::make_public_key(crypto::Pem(enclave_r.value().verifying_key))))
+             {
+                 return ccf::make_error(
+                     HTTP_STATUS_BAD_REQUEST, ccf::errors::InvalidInput, "Invalid enclave signature for contract update operation");
+--- a/ledgers/ccf/transaction_processor/pdo_tp.h
++++ b/ledgers/ccf/transaction_processor/pdo_tp.h
+@@ -213,7 +213,6 @@
+         public:
+ 
+             TPHandlerRegistry (ccfapp::AbstractNodeContext& context);
+-            map<string, PublicKeyPtr> enclave_pubk_verifier; // the key is the enclave verifying key
+     };
+ 
+ }

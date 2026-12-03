@@ -1,0 +1,45 @@
+package pf.components.publication_required
+
+import rego.v1
+
+# PublicationRequired, the card component of Publication Required (DUO_0000019): the
+# requester's institution agreed to terms with the Publication obligation, scoped to the
+# owner's dataset and the requester's project.
+#   projectMembership  ProjectMembershipCredential  about the requester, project
+#   affiliation        AffiliationCredential        about the requester, isMemberOf
+#   scopedAgreement    ScopedAgreementCredential    about the terms, agreementInfo.scope
+#   agreement          AgreementCredential          about the institution, agreementInfo.documentID
+# -> Decision about the requester.
+interface := {
+	"output": "Decision",
+	"inputs": {
+		"projectMembership": {"type": "ProjectMembershipCredential", "role": "User"},
+		"affiliation": {"type": "AffiliationCredential", "role": "User"},
+		"scopedAgreement": {"type": "ScopedAgreementCredential", "role": "User"},
+		"agreement": {"type": "AgreementCredential", "role": "User"},
+	},
+	"policy_data_schema": {
+		"type": "object",
+		"properties": {"datasetID": {
+			"type": "string",
+			"description": "DID of the governed dataset.",
+		}},
+		"required": ["datasetID"],
+	},
+}
+
+# for whom the condition holds
+subjects contains membership.subject if {
+	some membership in input.inputs.projectMembership
+	some affiliation in input.inputs.affiliation
+	affiliation.subject == membership.subject
+	some scoped in input.inputs.scopedAgreement
+	scoped.claims.agreementInfo.scope.obligation == "Publication"
+	scoped.claims.agreementInfo.scope.dataset == input.policy_data.datasetID
+	scoped.claims.agreementInfo.scope.project == membership.claims.project
+	some agreement in input.inputs.agreement
+	agreement.subject == affiliation.claims.isMemberOf
+	agreement.claims.agreementInfo.documentID == scoped.subject
+}
+
+output := {"allow": count(subjects) > 0, "parameters": {"subject": sort(subjects)}}

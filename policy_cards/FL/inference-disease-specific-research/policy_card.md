@@ -1,109 +1,103 @@
-# Policy Card — FL-DS (Disease Specific Research, inference)
+# Policy Card — FL-DS Disease-Specific Research, for inference
 
-Authored against the Policy Fabric Policy Card template (`duos/policy_schema.txt`).
+Authored against the Policy Fabric Policy Card template: the numbered sections below.
 
 ---
 
 ## 1  Identification
 
 - **id:** `card.fl.inference-0000007-ds`
-- **version:** 1.1.0
+- **version:** 3.0.0
 - **status:** draft
-- **title:** Disease Specific Research for inference (FL-DS)
-- **description:** Permit an inference run over the dataset when the script to be
-  run declares an intended use within the owner's allowed diseases and states the
-  digest identifying it.
+- **title:** Disease-specific inference (FL-DS)
+- **description:** Permit an inference run only for a script that declares a use
+  within the data owner's disease scope.
 - **author:** MLCommons
 - **contact:** —
 
 ## 2  Scope & Target
 
-- **target.asset:** the dataset the data owner exposes for federated inference.
-- **target.operations:** `inference`.
-- **Out of scope:** what the requester does with the metrics an inference run
-  returns.
+- **target.asset:** the dataset the data owner exposes for controlled access.
+- **target.guardians:** `inference`.
+- **Out of scope:** any control over the asset after it is delivered
+  (redistribution, retention).
 
 ## 3  Version History
 
-| Version | Date       | Author    | Status | Summary of change                                                |
-|---------|------------|-----------|--------|------------------------------------------------------------------|
-| 1.0.0   | 2026-08-20 | MLCommons | draft  | Initial card, adapting DUO_0000007 DS to inference runs.         |
-| 1.1.0   | 2026-08-23 | MLCommons | draft  | Require the declared use and the digest to name the same script. |
+| Version | Date       | Author    | Status   | Summary of change                                      |
+|---------|------------|-----------|----------|--------------------------------------------------------|
+| 1.0.0   | 2026-08-20 | MLCommons | draft    | Initial card, adapting DUO_0000007 DS to inference runs. |
+| 2.0.0   | 2026-10-02 | MLCommons | draft    | One Rego file reading one credential per holder; rule-based authorities joined the chains, and a delivery module issued the capability. |
+| 3.0.0   | 2026-11-10 | MLCommons | draft | A graph of policy components. |
 
 ## 4  Summary & Intent
 
-The dataset stays where it is and a script is run against it in place. What has to
-declare a purpose is therefore the script, not a project the requester belongs to:
-the script presents an `IntendedDataUseCredential` whose declared diseases intersect
-the owner's allowed list, and a `ScriptHashCredential` giving its content digest.
+**Rule type:** Permission (constraint) · **Outcomes:** allow / deny
 
-Both credentials must be about the same script. A declaration of intended use is
-only meaningful for the code it describes, so pairing an in-scope declaration with
-the digest of some other script must not open the dataset.
+**Rule:** The script declares a use within your disease scope.
 
-- **Governance objective:** restrict inference over the asset to scripts whose
-  declared use falls within an approved set of diseases.
+The script declares a use for a disease the owner allows. Decides about the script.
+
+The card is a graph of policy components: each takes credentials, presented or produced by the
+components before it, and outputs one of its own or a decision. AllowIfAll joins the card
+component's decision with ScriptDigest's, and the graph's capability makes it into `do_inference`.
+
+- **Governance objective:** restrict inference to code declared for the diseases
+  the data is consented for.
 
 ## 5  Declarative Representation
 
 ```text
-Permission: run inference over the target dataset
-  Assignee:  the requester presenting the script's credentials
-  Conditions (all must hold):
-    - an IntendedDataUseCredential declares at least one disease ∈ allowedDiseases
-    - a ScriptHashCredential gives the digest of the script to be run
-    - both credentials name the same script as their subject
-  On grant:  a capability naming the approved script digest
-  Otherwise: denied
+Permission: use the target dataset through its guardian
+  Assignee:  the requester
+  Conditions (all must hold), as the graph checks them:
+    - DiseaseSpecificResearchForInference: The script declares a use for a disease the owner allows.
+    - the script has the digest the request names: a ScriptHashCredential about it carries it
+    - each presented credential is from an authority the owner accepts for its type
+  On grant:  do_inference for the digest of the script the request names
+  Otherwise: deny
 ```
 
-## 6  Associated Credentials
+## 6  Associated Credentials (Evidence Requirements)
 
-| Credential type             | Claims consumed       | Required |
-|-----------------------------|-----------------------|----------|
-| `IntendedDataUseCredential` | `useOnlyFor.diseases` | yes      |
-| `ScriptHashCredential`      | `scriptHash`          | yes      |
+Every type resolves to a schema in [`credentials/`](../../../credentials/).
 
-Both credentials describe the script and must share one subject — the script's
-identifier.
+| Role | Credential | About | Claims read |
+|---|---|---|---|
+| Script | Intended data use (`IntendedDataUseCredential`) | the script | `useOnlyFor.diseases` |
+| Script | Script digest (`ScriptHashCredential`) | the script | `scriptHash` |
 
 ## 7  Reference Values Schema
 
-```json
-{
-  "allowedDiseases": ["list of MONDO disease codes"]
-}
-```
-
-- `allowedDiseases` — the MONDO disease codes this asset may be used to study. A
-  declared use qualifies if any of its diseases appears in this list.
+- **DiseaseSpecificResearchForInference · `allowedDiseases`** (array of strings): Allowed MONDO disease codes. An IntendedDataUseCredential qualifies if any entry of claims.useOnlyFor.diseases is in this list.
 
 ## 8  Capability Granted
 
-```json
-{
-  "name": "do_inference",
-  "parameters": {
-    "script_digest": "<approved script digest>"
-  }
-}
-```
-
-- `script_digest` — the digest of the approved script, taken from the
-  `ScriptHashCredential`. The Asset Guardian compares it against the code actually
-  presented for execution, so a capability granted for one script cannot be used to
-  run another.
+`do_inference` for the digest of the script the request names, made by the graph's capability from AllowIfAll's decision. With several cards on one
+asset, their graphs compose into one whose AllowIfAll takes every card's decision, so it issues
+`do_inference` only when every card holds for the same script.
 
 ## 9  Codified Representation
 
-The executable rules are in [`policy.rego`](policy.rego), with unit tests in
-[`policy_test.rego`](policy_test.rego). The module allows when one script both
-declares an allowed disease and states the digest identifying it.
+The card is [`graph.json`](graph.json), a graph of the components in
+[`policy_components/`](../../../policy_components/), each a Rego component with
+its own unit tests and `component.json`:
+
+| Policy Component | What it checks |
+|---|---|
+| DiseaseSpecificResearchForInference | The script declares a use for a disease the owner allows. Decides about the script. |
+| ScriptDigest | The script has the digest the request names. Decides about the script and admits that script_digest, which do_inference takes. |
+| AllowIfAll | Allows when every decision it takes allows and, for each parameter they name, they admit a value in common. Its parameters are the values all of them admit; a parameter a decision leaves out, it does not restrict. |
+
+[`graph_tests.json`](graph_tests.json) states the decisions the
+graph must reach; the contract and the card tests (`policy_components/run_tests.sh`) run
+them.
 
 ## 10  Legal & Disclaimers
 
-- **Reference implementation.** This card is part of a demonstration of the
-  Policy Fabric decoupling architecture and ships without warranty.
-- **Scope.** The card governs the access decision only. It makes no claim about
-  what happens to results after an inference run, and adopting it does not by
-  itself establish conformance with any external requirement.
+Reference-implementation status: this card, its graph and its components are a reference
+implementation provided as-is. You are responsible for verifying its accuracy and
+fitness for your use case before relying on it — it is not a certified or legally
+reviewed compliance control. Do not use this card or policy to protect sensitive
+data (e.g., health, medical, genetic, or other legally regulated personal data)
+without independent legal and security review.

@@ -16,7 +16,7 @@ dataset. What it gets, per job, is the capability package and the digest the FL
 client computed over the script it actually holds:
 
 ```
-capability parameters   { "script_digest": "sha256:...", "channel_key": "..." }   authenticated
+capability parameters   { "script_digest": "sha256:..." }                         authenticated
 request context         { "calculated_script_digest": "sha256:..." }              from the caller
 ```
 
@@ -44,11 +44,9 @@ The request context reaches the operation through the `request_context` field on
 `process_capability`, which every capability request carries — an operation with
 nothing to check against it simply ignores it.
 
-Only the digest is required. The channel key is carried when a policy produces
-one, but is not used: nothing leaves this guardian but the answer. A policy that
-governs the code alone (FL-DS) says nothing about the requester and so has no
-channel key to carry; requiring one here would make such a policy unsatisfiable
-for a reason unrelated to what it decides.
+The capability carries only the digest, which the policy graph's capability issues for
+the script the request names, read from a ScriptHashCredential about that script.
+There is no channel key: nothing leaves this guardian but the answer.
 
 ## `fl_framework`
 
@@ -94,10 +92,10 @@ trust assumption: the data holder's own FL framework asks its guardian, and obey
 | `pdo-inference-guardian-<port>-fl-client` | `start_fl_client.sh` | `--data-path`, read-only | joins the core's network namespace, so the core is `localhost:7900` |
 
 ```bash
-./build.sh --client-image mlcommons/pdo_base_client:v2 \
-           --image mlcommons/toy_inference_guardian:v2
+./build.sh --client-image mlcommons/pdo_base_client:v3 \
+           --image mlcommons/toy_inference_guardian:v3
 
-./run.sh --image mlcommons/toy_inference_guardian:v2 \
+./run.sh --image mlcommons/toy_inference_guardian:v3 \
          --interface 127.0.0.1 --port 7900 --sservice-port 7901 \
          --guardian-host localhost \
          --data-path /tmp/asset_data.txt \

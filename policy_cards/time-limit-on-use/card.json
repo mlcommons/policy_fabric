@@ -1,0 +1,5 @@
+{
+  "code": "TS",
+  "name": "Time limit on use",
+  "rule": "The requester accepted your terms and computes in an environment that shuts down by your deadline."
+}

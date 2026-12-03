@@ -1,16 +1,16 @@
 set -e
 
 # pdo-contracts revision the client image (and therefore the compiled contract
-# binaries) is built from. It must be one that carries rego_token's
-# create_capability op and the guardian request context, since the inference
-# flow issues a capability the FL client presents to its guardian later rather
-# than redeeming it inline.
+# binaries) is built from: main, as it was when these images were built. Its
+# rego_policy_agent must take a policy graph (set_rego_policy, get_requirements,
+# set_policy_data per node), on top of the authority contracts, the request the
+# policy reads, per-type trusted issuers and the digest-keyed wallet store.
 REPOSITORY=https://github.com/mlcommons/pdo-contracts
-BRANCH=a4323c18a2f9dc3e54652c0a08c9692b2d13dacc
+BRANCH=cf0e7d6222b21ce54ced01d346c67675ed0bf955
 
 # Bumped together whenever the images are rebuilt, so a new build never
 # overwrites the tag a running deployment already pulled.
-TAG=v2
+TAG=v3
 
 bash asset_registry/build.sh \
     --image mlcommons/pdo_toy_asset_registry:$TAG

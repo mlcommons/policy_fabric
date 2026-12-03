@@ -1,112 +1,101 @@
 # Policy Card — DUO_0000045 NPU (Not-for-Profit Organisation Use Only)
 
-Authored against the Policy Fabric Policy Card template (`duos/policy_schema.txt`).
+Authored against the Policy Fabric Policy Card template: the numbered sections below.
 
 ---
 
 ## 1  Identification
 
 - **id:** `card.duo.0000045-npu`
-- **version:** 1.0.0
+- **version:** 3.0.0
 - **status:** released
-- **title:** Not-for-Profit Organisation Use Only (DUO_0000045 NPU)
-- **description:** Grant access only when the requester presents a
-  `LegalDesignationCredential` whose legal form is one the data owner accepts as
-  not-for-profit.
+- **title:** Not-for-profit organisation use only (DUO_0000045 NPU)
+- **description:** Grant access only to a requester acting for a not-for-profit
+  organisation.
 - **author:** MLCommons
 - **contact:** —
 
 ## 2  Scope & Target
 
 - **target.asset:** the dataset the data owner exposes for controlled access.
-- **target.operations:** `download`.
+- **target.guardians:** `download`.
 - **Out of scope:** any control over the asset after it is delivered
   (redistribution, retention).
 
 ## 3  Version History
 
-| Version | Date       | Author                        | Status   | Summary of change                                      |
-|---------|------------|-------------------------------|----------|--------------------------------------------------------|
-| 1.0.0   | 2026-07-15 | MLCommons                     | released | Initial policy card authored from the NPU policy.      |
+| Version | Date       | Author    | Status   | Summary of change                                      |
+|---------|------------|-----------|----------|--------------------------------------------------------|
+| 1.0.0   | 2026-07-15 | MLCommons | released | Initial policy card authored from the NPU policy.      |
+| 2.0.0   | 2026-10-02 | MLCommons | released | One Rego file reading one credential per holder; rule-based authorities joined the chains, and a delivery module issued the capability. |
+| 3.0.0   | 2026-11-10 | MLCommons | released | A graph of policy components. |
 
 ## 4  Summary & Intent
 
-Access to the dataset is limited to not-for-profit organizations. The requester
-presents a `LegalDesignationCredential` whose `hasLegalForm` (an ISO 20275 ELF
-code) must be one of the `nonprofitLegalForms` the data owner configured, together
-with a `publicKeyCredential` carrying the public key their data is delivered to.
-Both credentials must be issued to the **same subject**, so a single party both
-proves the legal form and owns the key the data is encrypted to.
+**Rule type:** Permission (constraint) · **Outcomes:** allow / deny
 
-- **Governance objective:** restrict download of the asset to organizations with a
-  not-for-profit legal form.
+**Rule:** The requester acts for a not-for-profit organisation.
+
+The requester acts for an organisation of a legal form the owner accepts as not-for-profit. Decides about the requester.
+
+The card is a graph of policy components: each takes credentials, presented or produced by the
+components before it, and outputs one of its own or a decision. AllowIfAll joins the card
+component's decision with ChannelKey's, and the graph's capability makes it into `do_download`.
+
+- **Governance objective:** restrict use of the asset to not-for-profit
+  organisations.
 
 ## 5  Declarative Representation
 
 ```text
-Permission: download the target dataset
-  Assignee:  the requester (subject of the presented credentials)
-  Conditions (all must hold):
-    - a LegalDesignationCredential asserts  hasLegalForm ∈ nonprofitLegalForms
-    - a publicKeyCredential provides the requester's delivery key (claim: key)
-    - both credentials are issued to the same subject
-  On grant:  operation "do_download", with the data encrypted to that key
+Permission: use the target dataset through its guardian
+  Assignee:  the requester
+  Conditions (all must hold), as the graph checks them:
+    - NotForProfitOrganisationUseOnly: The requester acts for an organisation of a legal form the owner accepts as not-for-profit.
+    - the requester holds the session key the request names: a publicKeyCredential about them carries it
+    - each presented credential is from an authority the owner accepts for its type
+  On grant:  do_download, encrypted to the requester's session key (the key in their publicKeyCredential)
   Otherwise: deny
 ```
 
 ## 6  Associated Credentials (Evidence Requirements)
 
-Every type resolves to a schema in [`../../credentials/`](../../credentials/).
+Every type resolves to a schema in [`credentials/`](../../credentials/).
 
-| Credential type             | Claims consumed | Required |
-|-----------------------------|-----------------|----------|
-| `LegalDesignationCredential`| `hasLegalForm`  | yes      |
-| `publicKeyCredential`       | `key`           | yes      |
-
-Both credentials must be issued to the same subject.
+| Role | Credential | About | Claims read |
+|---|---|---|---|
+| User | Legal designation (`LegalDesignationCredential`) | the requester | `hasLegalForm` |
+| User | Session key (`publicKeyCredential`) | the requester | `key` |
 
 ## 7  Reference Values Schema
 
-Reference values the data owner configures (see
-[`policy_data_schema.json`](policy_data_schema.json)):
-
-```json
-{
-  "nonprofitLegalForms": ["list of not-for-profit ISO 20275 ELF codes"]
-}
-```
-
-`nonprofitLegalForms` is the set of ISO 20275 ELF codes (as they appear in
-`LegalDesignationCredential.hasLegalForm`) the data owner treats as not-for-profit.
+- **NotForProfitOrganisationUseOnly · `nonprofitLegalForms`** (array of strings): ISO 20275 ELF codes the data owner treats as not-for-profit; a LegalDesignationCredential qualifies if its hasLegalForm is in this list. If the key is missing, nothing qualifies and access is denied.
 
 ## 8  Capability Granted
 
-On success the card grants the operation below, which the Asset Guardian
-enforces without interpreting policy logic:
-
-```json
-{
-  "operation": {
-    "name": "do_download",
-    "parameters": { "channel_key": "<requester public key>" }
-  }
-}
-```
-
-- **operation:** `do_download` — the guardian operation invoked on success.
-- **parameters.channel_key:** the `key` claim of the requester's
-  `publicKeyCredential`; the guardian encrypts the delivered data to it.
+`do_download`, encrypted to the requester's session key (the key in their `publicKeyCredential`), made by the graph's capability from AllowIfAll's decision. With several cards on one
+asset, their graphs compose into one whose AllowIfAll takes every card's decision, so it issues
+`do_download` only when every card holds for the same requester.
 
 ## 9  Codified Representation
 
-The policy is codified in Rego: [`policy.rego`](policy.rego), with unit tests in
-[`policy_test.rego`](policy_test.rego). It evaluates to allow when the same subject
-holds a `LegalDesignationCredential` with an accepted not-for-profit legal form and
-a `publicKeyCredential`, and returns the granted operation of section 8.
+The card is [`graph.json`](graph.json), a graph of the components in
+[`policy_components/`](../../policy_components/), each a Rego component with
+its own unit tests and `component.json`:
+
+| Policy Component | What it checks |
+|---|---|
+| NotForProfitOrganisationUseOnly | The requester acts for an organisation of a legal form the owner accepts as not-for-profit. Decides about the requester. |
+| ChannelKey | The requester holds the channel key the request names, the key the download is encrypted to. Decides about the requester and admits that channel_key, which do_download takes. |
+| AllowIfAll | Allows when every decision it takes allows and, for each parameter they name, they admit a value in common. Its parameters are the values all of them admit; a parameter a decision leaves out, it does not restrict. |
+
+[`graph_tests.json`](graph_tests.json) states the decisions the
+graph must reach; the contract and the card tests (`policy_components/run_tests.sh`) run
+them.
 
 ## 10  Legal & Disclaimers
 
-Reference-implementation status: this card and its Rego policy are a reference
+Reference-implementation status: this card, its graph and its components are a reference
 implementation provided as-is. You are responsible for verifying its accuracy and
 fitness for your use case before relying on it — it is not a certified or legally
 reviewed compliance control. Do not use this card or policy to protect sensitive

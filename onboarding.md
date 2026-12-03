@@ -26,7 +26,7 @@ work:
 | --- | --- | --- |
 | **Asset** | `tools/asset_registry/` | a dataset or a script, named by a DID (`did:pdo:<contract_id>`), listed in a registry anyone can read |
 | **Guardian** | `tools/guardians/` | the service standing in front of an asset. It acts only against a *capability*: a download guardian releases the bytes encrypted; an inference guardian holds no bytes and only answers whether a script may run over data its FL client holds |
-| **Policy** | `policy_cards/` | a Rego module, provisioned into a `rego_policy_agent` contract, that reads credentials and decides |
+| **Policy** | `policy_cards/`, `policy_components/` | a graph of Rego policy components (a card's `graph.json`; the components in `policy_components/`), set on a `rego_policy_agent` contract with `set_rego_policy`, that reads credentials and decides |
 | **Credential** | `credentials/` | a signed statement about a subject — a person, a wallet, or a script |
 | **Capability** | pdo-contracts | what a policy's approval turns into: a sealed instruction to one guardian to perform one operation |
 | **Webapp** | `tools/pdo_client/webapp/` | a Django app driving a PDO client, and the only UI |
@@ -57,14 +57,16 @@ Read these, in order. They are short and each one is the entry point to a layer.
    file, under one lock. Together with `ledger_client.py` (the user's contracts,
    read off CCF) and `pdo_state.py` (the client state they share), this is the
    whole seam between the two checkouts — those three files are the only ones
-   that import `pdo.*`.
+   that call into PDO. `graphs.py` works out a graph's requirement alternatives
+   without any contract, with `requirements.py`.
 5. `tools/pdo_client/webapp/app/views/federated.py` — the federated round: how
    sites are discovered, how each one is asked separately, how the capabilities
    are handed over together.
 6. `tools/fl_server/server.py` — no PDO in it at all. Read `ClientRegistry` and
    `RoundStore`.
 7. `policy_cards/FL/README.md`, then one policy: `policy_cards/FL/
-   inference-disease-specific-research/policy.rego`.
+   inference-disease-specific-research/graph.json`, and the component it names,
+   `policy_components/disease_specific_research_for_inference/component.rego`.
 8. `docs/docs/tutorial_inference.md` — the whole thing as a story, and the
    document the browser test is an automation of.
 
@@ -76,8 +78,9 @@ Do not try to read it all. The webapp touches four families; follow them from
 | Family | Read | Why |
 | --- | --- | --- |
 | `rego-contract/` | `pdo/rego/decentralized/rego_token.py`, `pdo/rego/plugins/rego_token.py` | `create_capability` vs `do_operation` — the first mints a capability and hands it back, the second redeems it inline. The federated flow needs the first, because someone else contacts the guardian |
-| `rego-contract/` | `pdo/rego/decentralized/rego_policy_agent.py` | `set_rego_policy`, `get_requirements`, `issue_policy_credential`, `register_trusted_issuer` |
-| `identity-contract/` | `pdo/identity/decentralized/{identity,signature_authority}.py` | wallets are `identity.identity`; asset identities and manual issuers are `signature_authority`. `sign_with_contract_key` is what lets a wallet vouch for something in its own name |
+| `rego-contract/` | `pdo/rego/decentralized/rego_policy_agent.py` | the contract of an asset's policy: `set_rego_policy` (the graph and its components, once), `get_requirements` (the alternatives), `set_policy_data` (one node's), `issue_policy_credential` (with the requester's `request`), `register_trusted_issuer` / `unregister_trusted_issuer`. Its policy graphs are specified in `rego-contract/docs/policy_graph.md` |
+| `rego-contract/` | `src/rego/common/graph_validator.rego`, `graph_planner.rego` | the contract's trusted validator and planner, which the card tests (`policy_components/tests/policy_graph.py`) also run, so that a card decides there as it does on-chain |
+| `identity-contract/` | `pdo/identity/decentralized/{identity,signature_authority}.py` | wallets are `identity.identity`, holding several credentials per type, keyed by digest; asset identities and hand-signing authorities are `signature_authority`. `sign_with_contract_key` is what lets a wallet vouch for something in its own name |
 | `authority-contract/` | `pdo/authority/decentralized/external_key_authority.py` | `bind_external_key`, and the wallet key authority created alongside it |
 | `common-contract/` | `pdo/contracts/guardian/wsgi/{info,process_capability}.py` | the two endpoints every guardian serves. `process_capability` decrypts the operation out of the capability and dispatches to a handler |
 
@@ -100,7 +103,9 @@ a no (`422 operation failed`) — the same answer as
 Nothing in `policy_fabric` modifies `pdo-contracts`. The revision it is built from
 is pinned at the top of `tools/docker_build_all.sh` — and the ledger, the enclave
 services and the client must all come from that same revision, or every contract
-creation fails.
+creation fails. To run contract changes before they are pushed, build the client
+image from your checkout with `tools/pdo_client/build_local.sh`, on top of a
+released image, and extract `/pdo_install` from it as in section 4.
 
 ---
 
@@ -189,7 +194,7 @@ source. You do not need to: the client image already contains one, at the same
 absolute paths a host install would use.
 
 ```bash
-CID=$(docker create --entrypoint bash mlcommons/pdo_base_client:v2)
+CID=$(docker create --entrypoint bash mlcommons/pdo_base_client:v3)
 sudo rm -rf /pdo_install /pdo-contracts
 sudo docker cp "$CID:/pdo_install"   /pdo_install
 sudo docker cp "$CID:/pdo-contracts" /pdo-contracts
@@ -226,9 +231,12 @@ both registries, the FL server container and the webapp, then drives
 ```bash
 cd <workspace>/policy_fabric
 PYTHON=<workspace>/venv/bin/python bash tools/tests/run_webui_inference_test.sh
+# the ethics approval or the download tutorial instead
+PYTHON=<workspace>/venv/bin/python bash tools/tests/run_webui_inference_test.sh -t irb
+PYTHON=<workspace>/venv/bin/python bash tools/tests/run_webui_inference_test.sh -t download
 ```
 
-About twenty minutes. `-k` leaves the stack up, `-p PORT` moves the webapp, `-n`
+About fifteen minutes each. `-k` leaves the stack up, `-p PORT` moves the webapp, `-n`
 skips setup and drives whatever is already running (useful while iterating on the
 test itself).
 
@@ -237,7 +245,7 @@ test itself).
 | Thing | Check |
 | --- | --- |
 | Docker, ~20GB under `/var/lib/docker` | `df -h /var/lib/docker` |
-| the images at `:v2` | `docker images \| grep mlcommons` — build with `tools/docker_build_all.sh` (comment out the `docker push` lines at the bottom first) |
+| the images at `:v3` | `docker images \| grep mlcommons` — pull them from Docker Hub, or build them with `tools/docker_build_all.sh` (comment out the `docker push` lines at the bottom first) |
 | a bare-metal PDO client | section 4 |
 | Google Chrome | `google-chrome --version`; selenium fetches its own driver |
 | `Xvfb` | `which Xvfb` — **without it the run passes with no video**, which is not a pass for the purpose you were given |
@@ -274,15 +282,20 @@ The pieces, in the order they have to start (this is what the runner does):
 
 ```bash
 cd tools
+IP=$(hostname -I | awk '{print $1}')
 bash docker_generate_user_keys.sh                     # /tmp/pdo_keys
-bash docker_start_policy_engine.sh &                  # ledger, then services
-#   wait for /tmp/pdo_ledger/ccf/keys/networkcert.pem
-#   wait for /tmp/pdo_services/services/etc/site.toml
-bash docker_start_registries.sh &                     # :8001 assets, :8002 templates
+bash docker_reset_policy_engine.sh                    # drop what an earlier start left
+bash docker_start_policy_engine.sh --interface $IP    # ledger, then services
+bash docker_start_registries.sh --interface $IP       # :8001 assets, :8002 templates
 bash make_tutorial_files.sh                           # the cohorts and the script
 bash start_fl_server.sh &                             # :7920 — BEFORE any guardian
 PDO_INSTALL_ROOT=/pdo_install PDO_CONTRACTS_ROOT=/pdo-contracts \
-    bash start_webapp.sh                              # :8000, on the host
+    bash start_webapp.sh \
+        --ledger-url http://$IP:6600 \
+        --cert-path /tmp/pdo_ledger/ccf/keys/networkcert.pem \
+        --site-toml /tmp/pdo_services/services/etc/site.toml \
+        --asset-registry-url http://$IP:8001 \
+        --template-registry-url http://$IP:8002     # :8000, on the host
 ```
 
 Order matters in exactly one place: **the FL server must be up before any
@@ -303,8 +316,13 @@ Tear down with `bash tools/stop_all.sh && bash tools/docker_stop_all.sh`.
 | where a service's launch command runs (here vs. handed to the host) | `webapp/app/service_launcher.py` — shared by guardians and the FL server |
 | the federated page or the round | `webapp/app/views/federated.py`, `templates/federated/list.html`, `static/js/federated.js` |
 | the FL server's API | `tools/fl_server/server.py` **and** `webapp/app/fl_client.py` **and** `guardians/inference/fl_framework/client.py` — three ends of one protocol |
-| a policy | `policy_cards/<name>/policy.rego` + `policy_test.rego`; `opa test <dir> -v` |
-| what the tutorial says | `docs/docs/tutorial_inference.md` **and** `tools/tests/webui_inference_test.py`, which is its automation. They drift apart silently; change both |
+| a policy | `policy_cards/<name>/graph.json` + `graph_tests.json` + `card.json` (draw it in the docs site's Policy Composer); `policy_components/run_tests.sh` |
+| a policy component | `policy_components/<id>/component.rego` + `component_test.rego` + `component.json`; `policy_components/run_tests.sh` |
+| the Expose panel, the trust panel, the checklist | `webapp/app/views/assets.py`, `webapp/app/{graphs,trust,checklist,readiness}.py`, `static/js/asset_dashboard.js`; `webapp/run_tests.sh` |
+| how graphs are drawn, the Policies page | `webapp/static/policy_ui/` (shared with the docs composer), `webapp/app/views/policies.py`, `templates/policies/list.html`, `static/js/policies.js` |
+| the docs site's Policy Composer | `docs/composer/`, `docs/hooks/policy_catalog.py`, `docs/docs/composer.md`; `tools/tests/policy_ui/e2e_composer.py` |
+| what the catalog checks | `tools/policy_catalog/build_catalog.py` (rebuild the template registry image after changing it) |
+| what a tutorial says | `docs/docs/tutorial_*.md` **and** `tools/tests/webui_*_test.py`, which automate them. They drift apart silently; change both |
 
 ### Things that have bitten people here
 

@@ -1,0 +1,5 @@
+{
+  "code": "IS",
+  "name": "Institution-specific restriction",
+  "rule": "The requester is a member of an institution you allow."
+}

@@ -1,15 +1,16 @@
 """Seed the template registry from files on disk.
 
 Credential templates come from the ``credentials/`` folder (one JSON Schema per
-credential) and policy templates come from the ``policy_cards/`` folder (one
-subfolder per DUO). Their locations are taken from the ``CREDENTIALS_DIR`` and
-``POLICY_CARDS_DIR`` environment variables, which are required -- the command
-fails if either is unset (run.sh sets them from its path arguments).
+credential type), policy components from ``policy_components/``, and policy
+templates from ``policy_cards/``: every folder holding a ``graph.json`` is a card,
+a graph of those components, named by its ``card.json``. The folders are taken
+from the ``CREDENTIALS_DIR``, ``POLICY_CARDS_DIR`` and ``POLICY_COMPONENTS_DIR``
+environment variables, which are required (run.sh sets them from its arguments).
+The graphs, the components and the credential types are checked against each
+other first, by the policy catalog builder; any problem stops the seeding.
 
-The command reads everything it needs from those folders, so adding a credential
-schema or a DUO -- or editing a rego module, its README, or its policy data
-schema -- is picked up simply by re-running it. It is idempotent
-(``update_or_create`` keyed on the natural unique field).
+Adding a card or a credential type, or editing one, is picked up by re-running
+the command; it is idempotent (``update_or_create`` keyed on the name).
 
     python manage.py seed_templates
 """
@@ -20,7 +21,8 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand
 
-from app.models import CredentialTemplate, PolicyTemplate
+from app.catalog import catalog
+from app.models import CredentialTemplate, PolicyComponent, PolicyTemplate
 
 CREDENTIALS_DIR = Path(os.environ["CREDENTIALS_DIR"])
 POLICY_CARDS_DIR = Path(os.environ["POLICY_CARDS_DIR"])
@@ -47,61 +49,70 @@ def _simplify(properties):
     return out
 
 
-def _template_name(duo_dir):
-    """The registry name for a policy folder, from its path under POLICY_CARDS_DIR.
-
-    Policies may be grouped in subfolders (``FL/inference-...``), so the name is the
-    whole relative path rather than the leaf, joined with ``-`` to stay a flat
-    identifier. A policy sitting directly under the root keeps exactly the name it
-    had before grouping existed.
-    """
-    relative = duo_dir.relative_to(POLICY_CARDS_DIR)
-    return "-".join(relative.parts).upper()
-
-
 class Command(BaseCommand):
     help = (
-        "Seed credential templates (from credentials/) and policy templates "
-        "(from policy_cards/)."
+        "Seed credential templates (from credentials/), policy components (from "
+        "policy_components/) and policy templates (from policy_cards/)."
     )
 
     def handle(self, *args, **options):
-        self._seed_credentials()
-        self._seed_policies()
+        built = catalog()
+        self._seed_credentials(built)
+        self._seed_components(built)
+        self._seed_policies(built)
         self.stdout.write(self.style.SUCCESS("Template registry seeded."))
 
-    def _seed_credentials(self):
+    def _seed_credentials(self, built):
         count = 0
         for path in sorted(CREDENTIALS_DIR.glob(f"*{CREDENTIAL_SUFFIX}")):
             schema = json.loads(path.read_text())
             template_type = schema.get("$id") or path.name[: -len(CREDENTIAL_SUFFIX)]
             CredentialTemplate.objects.update_or_create(
                 template_type=template_type,
-                defaults={"claims_schema": _simplify(schema.get("properties", {}))},
+                defaults={
+                    "display_name": schema["displayName"],
+                    "meaning": schema["meaning"],
+                    "subject_kinds": schema["subjectKinds"],
+                    "self_asserted": schema["selfAsserted"],
+                    "json_schema": schema,
+                    "claims_schema": _simplify(schema.get("properties", {})),
+                    "presentable": built["credentials"][template_type]["presentable"],
+                },
             )
-            self.stdout.write(f"  credential template: {template_type}")
             count += 1
         self.stdout.write(f"seeded {count} credential template(s)")
 
-    def _seed_policies(self):
-        count = 0
-        for duo_dir in sorted(p.parent for p in POLICY_CARDS_DIR.rglob("policy.rego")):
-            rego_path = duo_dir / "policy.rego"
-            readme_path = duo_dir / "README.md"
-            schema_path = duo_dir / "policy_data_schema.json"
-            name = _template_name(duo_dir)
-            PolicyTemplate.objects.update_or_create(
-                name=name,
+    def _seed_components(self, built):
+        for component_id, component in built["components"].items():
+            PolicyComponent.objects.update_or_create(
+                component_id=component_id,
                 defaults={
-                    "rego_source": rego_path.read_text(),
-                    "readme": readme_path.read_text() if readme_path.exists() else "",
-                    "policy_data_schema": (
-                        json.loads(schema_path.read_text())
-                        if schema_path.exists()
-                        else {}
-                    ),
+                    "package": component["package"],
+                    "rego_source": component["rego"],
+                    "metadata": {
+                        k: v for k, v in component.items()
+                        if k not in ("id", "rego", "package", "policy_data_schema")
+                    },
+                    "policy_data_schema": component["policy_data_schema"],
                 },
             )
-            self.stdout.write(f"  policy template: {name}")
-            count += 1
-        self.stdout.write(f"seeded {count} policy template(s)")
+        self.stdout.write(f"seeded {len(built['components'])} policy component(s)")
+
+    def _seed_policies(self, built):
+        for folder, card in built["cards"].items():
+            card_dir = POLICY_CARDS_DIR / folder
+            manifest = json.loads((card_dir / "card.json").read_text())
+            PolicyTemplate.objects.update_or_create(
+                name=card["template"],
+                defaults={
+                    "code": manifest["code"],
+                    "title": manifest["name"],
+                    "rule": manifest["rule"],
+                    # the guardian that redeems the operation the card's capability issues
+                    "guardian_types": [built["operations"][card["graph"]["capability"]["operation"]]["guardian"]],
+                    "policy_card": (card_dir / "policy_card.md").read_text(),
+                    "graph": card["graph"],
+                },
+            )
+            self.stdout.write(f"  policy template: {card['template']}")
+        self.stdout.write(f"seeded {len(built['cards'])} policy template(s)")

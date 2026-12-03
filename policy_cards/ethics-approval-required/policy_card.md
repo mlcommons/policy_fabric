@@ -1,127 +1,117 @@
 # Policy Card — DUO_0000021 IRB (Ethics Approval Required)
 
-Authored against the Policy Fabric Policy Card template (`duos/policy_schema.txt`).
+Authored against the Policy Fabric Policy Card template: the numbered sections below.
 
 ---
 
 ## 1  Identification
 
 - **id:** `card.duo.0000021-irb`
-- **version:** 1.0.0
+- **version:** 3.0.0
 - **status:** released
-- **title:** Ethics Approval Required (DUO_0000021 IRB)
-- **description:** Grant access only when the project holds ethics approval from a
-  committee responsible for the institution of the PI whose team the requester is
-  on.
+- **title:** Ethics approval required (DUO_0000021 IRB)
+- **description:** Grant access only when the requester's research has ethics
+  approval.
 - **author:** MLCommons
 - **contact:** —
 
 ## 2  Scope & Target
 
 - **target.asset:** the dataset the data owner exposes for controlled access.
-- **target.operations:** `download`.
+- **target.guardians:** `download`.
 - **Out of scope:** any control over the asset after it is delivered
   (redistribution, retention).
 
 ## 3  Version History
 
-| Version | Date       | Author                        | Status   | Summary of change                                      |
-|---------|------------|-------------------------------|----------|--------------------------------------------------------|
-| 1.0.0   | 2026-07-15 | MLCommons                     | released | Initial policy card authored from the IRB policy.      |
+| Version | Date       | Author    | Status   | Summary of change                                      |
+|---------|------------|-----------|----------|--------------------------------------------------------|
+| 1.0.0   | 2026-07-15 | MLCommons | released | Initial policy card authored from the IRB policy.      |
+| 2.0.0   | 2026-10-02 | MLCommons | released | One Rego file reading one credential per holder; rule-based authorities joined the chains, and a delivery module issued the capability. |
+| 3.0.0   | 2026-11-10 | MLCommons | released | A graph of policy components: the chain is joined in the policy, and a joined credential an owner accepts may be presented instead. |
 
 ## 4  Summary & Intent
 
-Access to the dataset requires ethics (IRB) approval for the research project. The
-requester is tied to a project and institution through a chain: their
-`TeamCredential` names a PI whose `ProjectOwnershipCredential` names a project and
-whose `AffiliationCredential` names an institution. An `IRBApprovalCredential`
-shows the project is approved by an ethics committee, and an
-`EthicsCommitteeAccreditationCredential` shows that committee is responsible for
-the PI's institution — so the approval comes from the body that oversees the
-requester's own institution. The project's `IntendedDataUseCredential` declares
-its intended use. Access is granted only when the whole chain resolves to a single
-requester who also presents the delivery key.
+**Rule type:** Obligation (duty) · **Outcomes:** allow / deny
 
-- **Governance objective:** restrict download of the asset to projects that hold
-  ethics approval from the committee responsible for the requester's institution.
+**Rule:** The requester's research has ethics approval.
+
+The requester holds an IRBClearanceCredential for a project, and that project's IntendedDataUseCredential names at least one purpose and only purposes the IRB approved. Decides about the requester. No policy data.
+
+The card is a graph of policy components: each takes credentials, presented or produced by the
+components before it, and outputs one of its own or a decision. AllowIfAll joins the card
+component's decision with ChannelKey's, and the graph's capability makes it into `do_download`.
+
+- **Governance objective:** restrict use of the asset to ethically approved
+  research.
 
 ## 5  Declarative Representation
 
 ```text
-Permission: download the target dataset
-  Assignee:  the requester (subject of the TeamCredential / publicKeyCredential)
-  Conditions (all must hold):
-    - a TeamCredential places the requester on a PI's team (MemberOfTeamOf)
-    - a ProjectOwnershipCredential shows that PI owns a project (Owns)
-    - an AffiliationCredential shows that PI belongs to an institution (isMemberOf)
-    - an IRBApprovalCredential shows that project is approved by an ethics committee (isApprovedByEthicsCommittee)
-    - an EthicsCommitteeAccreditationCredential shows that committee is responsible for that same institution (ResponsibleFor)
-    - an IntendedDataUseCredential declares the project's intended use
-    - a publicKeyCredential provides the requester's delivery key (claim: key)
-  On grant:  operation "do_download", with the data encrypted to that key
+Permission: use the target dataset through its guardian
+  Assignee:  the requester
+  Conditions (all must hold), as the graph checks them:
+    - InstitutionalIRBApproval: The project was approved by an IRB that is accredited for an institution.
+    - ProjectMembership: The requester is on the team of a PI who owns a project.
+    - IRBClearance: The requester belongs to the institution whose accredited IRB approved the requester's project.
+    - EthicsApprovalRequired: The requester holds an IRBClearanceCredential for a project, and that project's IntendedDataUseCredential names at least one purpose and only purposes the IRB approved.
+    - the requester holds the session key the request names: a publicKeyCredential about them carries it
+    - each presented credential is from an authority the owner accepts for its type
+  On grant:  do_download, encrypted to the requester's session key (the key in their publicKeyCredential)
   Otherwise: deny
 ```
 
 ## 6  Associated Credentials (Evidence Requirements)
 
-Every type resolves to a schema in [`../../credentials/`](../../credentials/).
+Every type resolves to a schema in [`credentials/`](../../credentials/).
 
-| Credential type                          | Claims consumed              | Required |
-|------------------------------------------|------------------------------|----------|
-| `IntendedDataUseCredential`              | `useOnlyFor`                 | yes      |
-| `IRBApprovalCredential`                  | `isApprovedByEthicsCommittee`| yes      |
-| `ProjectOwnershipCredential`             | `Owns`                       | yes      |
-| `EthicsCommitteeAccreditationCredential` | `ResponsibleFor`             | yes      |
-| `AffiliationCredential`                  | `isMemberOf`                 | yes      |
-| `TeamCredential`                         | `MemberOfTeamOf`             | yes      |
-| `publicKeyCredential`                    | `key`                        | yes      |
+| Role | Credential | About | Claims read |
+|---|---|---|---|
+| User | Ethics committee accreditation (`EthicsCommitteeAccreditationCredential`) | the ethics committee | `ResponsibleFor` |
+| User | IRB approval (`IRBApprovalCredential`) | the project | `isApprovedByEthicsCommittee`, `purposes` |
+| User | Project ownership (`ProjectOwnershipCredential`) | the PI | `Owns` |
+| User | Team membership (`TeamCredential`) | the requester | `MemberOfTeamOf` |
+| User | Affiliation (`AffiliationCredential`) | the requester | `isMemberOf` |
+| User | Intended data use (`IntendedDataUseCredential`) | the project | `useOnlyFor.purposes` |
+| User | Session key (`publicKeyCredential`) | the requester | `key` |
 
-The team and public-key credentials share the requester's subject; the ownership,
-affiliation, approval, and accreditation credentials link that requester's PI,
-institution, project, and the approving ethics committee.
+A credential the graph also accepts presented, from an authority the owner accepts for it, stands in for the components that would produce it:
+
+- Project membership (`ProjectMembershipCredential`) about the requester, in place of ProjectMembership's.
+- IRB clearance (`IRBClearanceCredential`) about the requester, in place of IRBClearance's.
 
 ## 7  Reference Values Schema
 
-This policy requires no owner-configured reference values; the decision is
-structural (see [`policy_data_schema.json`](policy_data_schema.json)):
-
-```json
-{}
-```
-
-The ethics-approval chain must be internally consistent — the committee that
-approved the project must be the one responsible for the requester's institution —
-so no external allow-list is consulted.
+This card needs no owner-configured values; the decision is structural.
 
 ## 8  Capability Granted
 
-On success the card grants the operation below, which the Asset Guardian
-enforces without interpreting policy logic:
-
-```json
-{
-  "operation": {
-    "name": "do_download",
-    "parameters": { "channel_key": "<requester public key>" }
-  }
-}
-```
-
-- **operation:** `do_download` — the guardian operation invoked on success.
-- **parameters.channel_key:** the `key` claim of the requester's
-  `publicKeyCredential`; the guardian encrypts the delivered data to it.
+`do_download`, encrypted to the requester's session key (the key in their `publicKeyCredential`), made by the graph's capability from AllowIfAll's decision. With several cards on one
+asset, their graphs compose into one whose AllowIfAll takes every card's decision, so it issues
+`do_download` only when every card holds for the same requester.
 
 ## 9  Codified Representation
 
-The policy is codified in Rego: [`policy.rego`](policy.rego), with unit tests in
-[`policy_test.rego`](policy_test.rego). It evaluates to allow when the project's
-ethics approval comes from a committee responsible for the requester's institution
-and the ownership/team chain binds the requester to that project, and returns the
-granted operation of section 8.
+The card is [`graph.json`](graph.json), a graph of the components in
+[`policy_components/`](../../policy_components/), each a Rego component with
+its own unit tests and `component.json`:
+
+| Policy Component | What it checks |
+|---|---|
+| InstitutionalIRBApproval | The project was approved by an IRB that is accredited for an institution. Checks that the EthicsCommitteeAccreditationCredential is about the committee that approved the project (isApprovedByEthicsCommittee); outputs, for the project, that institution (ResponsibleFor) and the purposes the IRB approved. |
+| ProjectMembership | The requester is on the team of a PI who owns a project. Checks that the ProjectOwnershipCredential is about the PI the TeamCredential names (MemberOfTeamOf); outputs the project, for the requester. |
+| IRBClearance | The requester belongs to the institution whose accredited IRB approved the requester's project. Checks that the AffiliationCredential is the requester's, that its isMemberOf is the approval's institution, and that the approved project is the requester's project; outputs, for the requester, the project and the approved purposes. |
+| EthicsApprovalRequired | The requester holds an IRBClearanceCredential for a project, and that project's IntendedDataUseCredential names at least one purpose and only purposes the IRB approved. Decides about the requester. No policy data. |
+| ChannelKey | The requester holds the channel key the request names, the key the download is encrypted to. Decides about the requester and admits that channel_key, which do_download takes. |
+| AllowIfAll | Allows when every decision it takes allows and, for each parameter they name, they admit a value in common. Its parameters are the values all of them admit; a parameter a decision leaves out, it does not restrict. |
+
+[`graph_tests.json`](graph_tests.json) states the decisions the
+graph must reach; the contract and the card tests (`policy_components/run_tests.sh`) run
+them.
 
 ## 10  Legal & Disclaimers
 
-Reference-implementation status: this card and its Rego policy are a reference
+Reference-implementation status: this card, its graph and its components are a reference
 implementation provided as-is. You are responsible for verifying its accuracy and
 fitness for your use case before relying on it — it is not a certified or legally
 reviewed compliance control. Do not use this card or policy to protect sensitive

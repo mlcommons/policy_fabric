@@ -1,0 +1,29 @@
+{
+  "name": "InstitutionSpecificRestriction",
+  "group": "card",
+  "summary": "The card component of Institution Specific Restriction (DUO_0000028). The requester is a member of an institution the owner allows. Decides about the requester.",
+  "inputs": {
+    "affiliation": {
+      "type": "AffiliationCredential",
+      "about": "requester",
+      "role": "User",
+      "claims": [
+        "isMemberOf"
+      ]
+    }
+  },
+  "output": {
+    "type": "Decision",
+    "about": "requester",
+    "parameters": []
+  },
+  "policy_data": {
+    "allowedInstitutions": {
+      "type": "array of strings",
+      "description": "Institution DIDs the owner allows. An AffiliationCredential qualifies if claims.isMemberOf is in this list."
+    }
+  },
+  "card": "institution-specific-restriction",
+  "duo": "DUO_0000028",
+  "changes_from_today": []
+}

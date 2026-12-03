@@ -1,0 +1,55 @@
+{
+  "version": 4,
+  "name": "Institution Specific Restriction for inference",
+  "nodes": {
+    "institution_specific_restriction_for_inference": {
+      "component": "institution_specific_restriction_for_inference",
+      "inputs": {
+        "affiliation": {
+          "from": "presented"
+        },
+        "walletVerifyingKey": {
+          "from": "presented"
+        },
+        "scriptOwnership": {
+          "from": "presented"
+        }
+      },
+      "policy_data": {}
+    },
+    "script_digest": {
+      "component": "script_digest",
+      "inputs": {
+        "scriptHash": {
+          "from": "presented"
+        }
+      },
+      "policy_data": {}
+    },
+    "allow_if_all": {
+      "component": "allow_if_all",
+      "inputs": {
+        "decisions": {
+          "from": "nodes",
+          "nodes": [
+            "institution_specific_restriction_for_inference",
+            "script_digest"
+          ]
+        }
+      },
+      "policy_data": {}
+    }
+  },
+  "capability": {
+    "operation": "do_inference",
+    "decision": "allow_if_all",
+    "parameters": [
+      "script_digest"
+    ]
+  },
+  "trusted_issuers": {
+    "AffiliationCredential": [],
+    "ScriptHashCredential": [],
+    "WalletVerifyingKeyCredential": []
+  }
+}

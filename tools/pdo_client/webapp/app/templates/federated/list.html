@@ -92,6 +92,9 @@
         <div id="fl-run-problems" class="alert alert-warning hidden"
              style="font-size:0.85rem"></div>
         <div id="fl-run-roles"></div>
+        <!-- One checklist per site: each policy names its own credentials and
+             accepts its own authorities. A site that is not ready would refuse. -->
+        <div id="fl-run-checklists"></div>
         <div class="form-actions">
             <button type="submit" class="btn btn-primary" id="fl-run-submit">
                 Request Federated Inference</button>
@@ -139,5 +142,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/checklist.js"></script>
 <script src="/static/js/federated.js"></script>
 {% endblock %}
