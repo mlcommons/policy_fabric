@@ -44,11 +44,11 @@ nohup bash docker_start_webapp.sh \
     --site-toml ~/policy_engine/site.toml \
     --asset-registry-url http://$ENGINE:8001 \
     --template-registry-url http://$ENGINE:8002 > /tmp/pdo_webapp.log 2>&1 &
-until curl -s -o /dev/null http://127.0.0.1:8000/; do sleep 2; done
-grep 'Bootstrap complete' /tmp/pdo_webapp.log
+until curl -s -o /dev/null http://127.0.0.1:8000/ || ! kill -0 $! 2>/dev/null; do sleep 2; done
+grep 'Bootstrap complete' /tmp/pdo_webapp.log || tail -n 20 /tmp/pdo_webapp.log
 ```
 
-The app answers within a minute or two, and is ready if the `grep` then prints `Bootstrap complete.` Open <http://127.0.0.1:8000>. The app listens on `127.0.0.1` only; to use another port than 8000, set `WEBAPP_PORT`, for example `WEBAPP_PORT=8080 nohup bash docker_start_webapp.sh ...`.
+The app answers within a minute or two, and is ready if the `grep` then prints `Bootstrap complete.` If bootstrap fails, the app stops, and the end of its log says why. Open <http://127.0.0.1:8000>. The app listens on `127.0.0.1` only; to use another port than 8000, set `WEBAPP_PORT`, for example `WEBAPP_PORT=8080 nohup bash docker_start_webapp.sh ...`.
 
 The app runs in the container `policies_web_client`, from the copy of the web app in the image, not from your checkout. A container cannot start other containers, so `docker_start_webapp.sh` keeps running on the host and starts the guardians the app asks for. Their output goes to `tools/pdo_scratch/guardian_requests/guardian_deploy.log`.
 
@@ -117,7 +117,7 @@ With the app on the host, stop it with `pkill -f "webapp/manage.py runserver"`. 
 | Symptom | Cause |
 | --- | --- |
 | `Not a file: ~/policy_engine/networkcert.pem` (or `site.toml`) | get the engine's two files from whoever runs it |
-| no `Bootstrap complete.` in `/tmp/pdo_webapp.log`, and an error such as `ConnectTimeoutError` | this machine cannot reach the engine, or the engine is not running. Once `curl http://$ENGINE:7101/info` answers from here, stop the app and start it again |
+| the app stops before `Bootstrap complete.`, and `/tmp/pdo_webapp.log` ends with an error such as `ConnectTimeoutError` | this machine cannot reach the engine, or the engine is not running. Once `curl http://$ENGINE:7101/info` answers from here, start the app again |
 | the Identity menu is empty | no keys in `/tmp/pdo_keys`: run step 2, then restart the app |
 | every page fails, or creating a wallet fails | the app cannot reach the engine or a registry. From this machine, `curl http://$ENGINE:7101/info`, `curl http://$ENGINE:8001/api/assets/` and `curl http://$ENGINE:8002/api/policies/` must answer |
 | pages that worked fail with `CERTIFICATE_VERIFY_FAILED` (`authority and subject key identifier mismatch`) for port 6600 | the engine restarted: give the app its new certificate, as [above](#when-the-policy-engine-restarts) |
