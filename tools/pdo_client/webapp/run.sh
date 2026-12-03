@@ -1,3 +1,6 @@
+# Stop at the first failure: after a failed migrate, bootstrap or seed, the app
+# would still start, without the PDO state it needs.
+set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
 # Server bind.
