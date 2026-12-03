@@ -68,6 +68,10 @@ When it finishes, click the forwarded **port 8000** (in the **Ports** tab) to op
 
 ![The Ports tab listing PDO WebUI on port 8000, with the globe icon that opens the forwarded address in a browser.](assets/images/codespace_ports.png)
 
+### Running it on your own machines
+
+The [Run the Components](guides/policy_engine.md) guides start everything: the policy engine and the registries on one machine, and the [policy client](guides/policy_client.md), which you run, on the same machine or another. The client's *Before the tutorials* step creates the data file this tutorial uses. Then follow the steps below in its web app.
+
 ---
 
 ## Part 1 — Dataset User extracts wallet DID

@@ -1,6 +1,8 @@
 # !/bin/bash
 set -e
 
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
 SERVICES_WS=""
 LEDGER_CERT_PATH=""
 PDO_LEDGER_URL=""
@@ -11,7 +13,10 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
 
-Run the PDO services container.
+Start the PDO services container, and return. The services keep their
+configuration, keys and data in the Docker volumes pdo_services_etc,
+pdo_services_keys and pdo_services_data: a start restarts the services an
+earlier one created there (see services_entrypoint.sh).
 
 Options:
   -w, --workspace DIR      Services workspace dir (required)
@@ -52,7 +57,11 @@ mkdir -p ${SERVICES_WS}/ccf/keys
 cp -r $LEDGER_CERT_PATH ${SERVICES_WS}/ccf/keys/
 chmod -R 0777 ${SERVICES_WS}
 
-# Run services
-docker run --rm --network host --name services_container \
+# Run services. Not --rm: a container that stops on an error keeps its log.
+docker run -d --network host --name services_container \
     --volume ${SERVICES_WS}:/project/pdo/xfer/ \
-    --entrypoint /project/pdo/tools/start_services.sh $PDO_SERVICES_IMAGE -m build -c 5 -i $INTERFACE -l $PDO_LEDGER_URL
+    --volume pdo_services_etc:/project/pdo/run/opt/pdo/etc \
+    --volume pdo_services_keys:/project/pdo/run/opt/pdo/keys \
+    --volume pdo_services_data:/project/pdo/run/opt/pdo/data \
+    --volume $SCRIPT_DIR/services_entrypoint.sh:/project/pdo/services_entrypoint.sh:ro \
+    --entrypoint bash $PDO_SERVICES_IMAGE /project/pdo/services_entrypoint.sh "$INTERFACE" "$PDO_LEDGER_URL" > /dev/null

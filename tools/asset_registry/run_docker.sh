@@ -6,7 +6,7 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
 
-Run the asset_registry container.
+Start the asset_registry container, and return.
 
 Options:
   -i, --image IMAGE        Docker image to run (required)
@@ -36,5 +36,8 @@ done
 # container answering on the port.
 docker rm -f asset_registry_container >/dev/null 2>&1 || true
 
-docker run --rm --user "$(id -u):0" --name asset_registry_container \
-    -p $INTERFACE:$PORT:8000 $ASSET_REGISTRY_IMAGE
+# Not --rm: a container that stops on an error keeps its log. The assets are in
+# the volume pdo_asset_registry, which outlives the container.
+docker run -d --user "$(id -u):0" --name asset_registry_container \
+    -v pdo_asset_registry:/app/data \
+    -p $INTERFACE:$PORT:8000 $ASSET_REGISTRY_IMAGE > /dev/null

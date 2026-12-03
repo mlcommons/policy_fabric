@@ -11,6 +11,9 @@ nav:
   - Hands-On Tutorial — Inference: tutorial_inference.md
   - Hands-On Tutorial — Ethics Approval: tutorial_irb.md
   - Policy Composer: composer.md
+  - Run the Components:
+      - Policy Engine and Registries: guides/policy_engine.md
+      - Policy Client: guides/policy_client.md
 
 hooks:
   - hooks/policy_catalog.py

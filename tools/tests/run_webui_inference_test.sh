@@ -85,16 +85,17 @@ teardown() {
     bash "$TOOLS/stop_all.sh" >/dev/null 2>&1 || true
     pkill -f "webapp/manage.py runserver" >/dev/null 2>&1 || true
     pkill -f "tools/start_webapp.sh" >/dev/null 2>&1 || true
-    pkill -f "policy_engine/run_ledger.sh" >/dev/null 2>&1 || true
-    pkill -f "policy_engine/run_services.sh" >/dev/null 2>&1 || true
     # Inference guardians are named per port (one per dataset), so they are
     # cleared by name prefix rather than by a single name. The rest are fixed.
     docker rm -f policies_web_client pdo-guardian \
-        services_container ccf_container \
-        asset_registry_container template_registry_container \
         "pdo-fl-server-${FL_PORT}" >/dev/null 2>&1 || true
     docker ps -aq --filter "name=pdo-inference-guardian" \
         | xargs -r docker rm -f >/dev/null 2>&1 || true
+    # The policy engine and the registries run detached, so their logs are in
+    # their containers. Stopped, not removed, those stay readable until the
+    # next start replaces them.
+    docker kill services_container ccf_container \
+        asset_registry_container template_registry_container >/dev/null 2>&1 || true
     bash "$TOOLS/docker_stop_all.sh" >/dev/null 2>&1 || true
 }
 trap teardown EXIT
@@ -115,32 +116,17 @@ if [ -z "$NO_SETUP" ]; then
     # this run's -- the recipe says screenshots mean the run failed.
     rm -rf "$ARTIFACTS"/*.png "$ARTIFACTS"/*.html "$ARTIFACTS/enclave_logs" \
           "$ARTIFACTS/run.mp4" "$ARTIFACTS/run_4x.mp4" 2>/dev/null || true
-    # The waits below are for files. Left in place by a previous run they are
-    # satisfied instantly, and everything downstream then starts against a
-    # policy engine that is not up yet.
-    rm -rf /tmp/pdo_ledger /tmp/pdo_services 2>/dev/null || {
-        echo "Cannot clear /tmp/pdo_ledger or /tmp/pdo_services -- a container" >&2
-        echo "created part of them as root. Remove them with sudo and retry." >&2
-        exit 1
-    }
-
     echo "==> Generating user keys"
     bash docker_generate_user_keys.sh
 
-    echo "==> Starting the policy engine (ledger + services)"
-    nohup bash docker_start_policy_engine.sh > /tmp/pdo_engine.log 2>&1 &
-
-    echo "==> Waiting for the ledger"
-    wait_for "the ledger" 600 test -f /tmp/pdo_ledger/ccf/keys/networkcert.pem
-
-    echo "==> Waiting for the enclave services"
-    wait_for "the enclave services" 900 test -f /tmp/pdo_services/services/etc/site.toml
+    echo "==> Starting the policy engine (ledger + services), empty"
+    HOST_IP="$(hostname -I | awk '{print $1}')"
+    # The engine keeps its state between starts; a run starts from nothing.
+    bash docker_reset_policy_engine.sh
+    bash docker_start_policy_engine.sh --interface "$HOST_IP"
 
     echo "==> Starting the asset and template registries"
-    nohup bash docker_start_registries.sh > /tmp/pdo_registries.log 2>&1 &
-    HOST_IP="$(hostname -I | awk '{print $1}')"
-    wait_for "the asset registry" 180 curl -sf "http://$HOST_IP:8001/api/assets/"
-    wait_for "the template registry" 180 curl -sf "http://$HOST_IP:8002/api/policies/"
+    bash docker_start_registries.sh --interface "$HOST_IP"
 
     echo "==> Creating the tutorial files"
     bash make_tutorial_files.sh
@@ -163,7 +149,12 @@ if [ -z "$NO_SETUP" ]; then
     # failing a step that had nothing wrong with it.
     echo "==> Starting the webapp (bare metal, driving $PDO_INSTALL_ROOT)"
     WEBAPP_PORT="$PORT" FL_SERVER_PORT="$FL_PORT" WEBAPP_NORELOAD=1 \
-        nohup bash start_webapp.sh > /tmp/pdo_webapp.log 2>&1 &
+        nohup bash start_webapp.sh \
+            --ledger-url "http://$HOST_IP:6600" \
+            --cert-path /tmp/pdo_ledger/ccf/keys/networkcert.pem \
+            --site-toml /tmp/pdo_services/services/etc/site.toml \
+            --asset-registry-url "http://$HOST_IP:8001" \
+            --template-registry-url "http://$HOST_IP:8002" > /tmp/pdo_webapp.log 2>&1 &
     wait_for "the webapp" 300 curl -sf "http://127.0.0.1:${PORT}/"
 fi
 
@@ -198,6 +189,8 @@ fi
 
 echo
 echo "artifacts: $ARTIFACTS"
-echo "logs:      /tmp/pdo_engine.log /tmp/pdo_registries.log /tmp/pdo_fl_server.log /tmp/pdo_webapp.log"
+echo "logs:      /tmp/pdo_fl_server.log /tmp/pdo_webapp.log"
+echo "           docker logs of ccf_container, services_container, asset_registry_container"
+echo "           and template_registry_container"
 echo "           /tmp/pdo_scratch/guardian_run.log  (what each guardian printed)"
 exit $STATUS

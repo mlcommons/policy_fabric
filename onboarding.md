@@ -282,15 +282,20 @@ The pieces, in the order they have to start (this is what the runner does):
 
 ```bash
 cd tools
+IP=$(hostname -I | awk '{print $1}')
 bash docker_generate_user_keys.sh                     # /tmp/pdo_keys
-bash docker_start_policy_engine.sh &                  # ledger, then services
-#   wait for /tmp/pdo_ledger/ccf/keys/networkcert.pem
-#   wait for /tmp/pdo_services/services/etc/site.toml
-bash docker_start_registries.sh &                     # :8001 assets, :8002 templates
+bash docker_reset_policy_engine.sh                    # drop what an earlier start left
+bash docker_start_policy_engine.sh --interface $IP    # ledger, then services
+bash docker_start_registries.sh --interface $IP       # :8001 assets, :8002 templates
 bash make_tutorial_files.sh                           # the cohorts and the script
 bash start_fl_server.sh &                             # :7920 — BEFORE any guardian
 PDO_INSTALL_ROOT=/pdo_install PDO_CONTRACTS_ROOT=/pdo-contracts \
-    bash start_webapp.sh                              # :8000, on the host
+    bash start_webapp.sh \
+        --ledger-url http://$IP:6600 \
+        --cert-path /tmp/pdo_ledger/ccf/keys/networkcert.pem \
+        --site-toml /tmp/pdo_services/services/etc/site.toml \
+        --asset-registry-url http://$IP:8001 \
+        --template-registry-url http://$IP:8002     # :8000, on the host
 ```
 
 Order matters in exactly one place: **the FL server must be up before any

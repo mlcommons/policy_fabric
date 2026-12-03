@@ -1,6 +1,8 @@
 # !/bin/bash
 set -e
 
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
 LEDGER_WS=""
 PDO_LEDGER_IMAGE=""
 INTERFACE=""
@@ -10,7 +12,9 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
 
-Run the PDO ledger (CCF) container.
+Start the PDO ledger (CCF) container, and return. The ledger keeps its state in
+the Docker volume pdo_ledger: a start recovers the network an earlier one left
+there (see ledger_entrypoint.sh).
 
 Options:
   -w, --workspace DIR      Ledger workspace dir (required)
@@ -46,7 +50,9 @@ rm -rf ${LEDGER_WS}
 mkdir -p ${LEDGER_WS}/ccf/keys
 chmod -R 0777 ${LEDGER_WS}
 
-# Run ledger
-docker run --rm --network host --name ccf_container \
+# Run ledger. Not --rm: a container that stops on an error keeps its log.
+docker run -d --network host --name ccf_container \
     --volume $LEDGER_WS:/project/pdo/xfer/ \
-    --entrypoint /project/pdo/tools/start_ccf.sh $PDO_LEDGER_IMAGE -m build -i "$INTERFACE" --start
+    --volume pdo_ledger:/project/pdo/run/opt/pdo/ccf/workspace \
+    --volume $SCRIPT_DIR/ledger_entrypoint.sh:/project/pdo/ledger_entrypoint.sh:ro \
+    --entrypoint bash $PDO_LEDGER_IMAGE /project/pdo/ledger_entrypoint.sh "$INTERFACE" > /dev/null
