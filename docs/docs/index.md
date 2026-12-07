@@ -24,7 +24,7 @@ Policy Fabric is a community-driven effort that provides an architectural bluepr
 
 On the policy processing side, policy-as-code objects encode governance rules, and a Policy Engine evaluates the evidence a user presents against these policy objects. When every policy requirement is met, the policy object issues a short-lived, cryptographically signed capability package authorizing the requested action. On the enforcement side, an Asset Guardian checks only the capability package's signature and scope and applies it — it holds no policy logic of its own.
 
-This has an the following advantages:
+This has the following advantages:
 
 1. **Decoupled governance**: governance can evolve by updating policy objects, without touching the applications that enforce it. An application, following the Asset Guardian design, enforces policies by just consuming a capability package signed by an associated policy object. A capability package is only issued and signed if the encoded governance rules in the associated policy object are satisfied.
 2. **Interoperability and Consistency**: The policy engine, and the notion of policy-as-code objects, constitute a unified layer for processing and encoding governance requirements. Multiple organizations will be able to communicate with the same language/protocol when expressing governance rules, and applications indirectly enforce these governance rules using a common capability-based enforcement design.
@@ -117,7 +117,7 @@ Therefore, below is the flow of a policy evaluation:
 
 #### Credential Format
 
-A Credential in Policy Fabric is a verifiable attestation produced by an evidence source — an external service, a piece of hardware, or a traditional authority such as a human-resources department. Concrete examples include a data steward's cryptographic signature, a payment receipt from a trusted service, an attestation token from a trusted execution environment (TEE), and institutional credentials. Credentials are modeled on the [W3C Verifiable Credentials Data](https://www.w3.org/TR/vc-data-model-2.0/) Model, giving each one a clear issuer, subject, and claims structure.
+A Credential in Policy Fabric is a verifiable attestation produced by an evidence source — an external service, a piece of hardware, or a traditional authority such as a human-resources department. Concrete examples include a data steward's cryptographic signature, a payment receipt from a trusted service, an attestation token from a trusted execution environment (TEE), and institutional credentials. Credentials are modeled on the [W3C Verifiable Credentials Data Model](https://www.w3.org/TR/vc-data-model-2.0/), giving each one a clear issuer, subject, and claims structure.
 
 We define a set of credential types in Policy Fabric. Each type's claims structure is described by a JSON Schema, which also says what the credential means, how people read its name, and what kind of thing its subject is (a wallet, a script, a project, ...). Here is the AffiliationCredential schema (`selfAsserted` says whether the holder's own wallet may sign it):
 
@@ -194,7 +194,7 @@ A few credentials are asserted by the requester themselves (`"selfAsserted": tru
 The repository contains the policy cards, the credentials, and tools to run the [tutorials](tutorial.md):
 
 ```
-policy-fabric/
+policy_fabric/
 ├── policy_cards/        # Policy Card instances: each card's graph, and its Policy Card
 ├── policy_components/   # The policy components card graphs are made of
 ├── credentials/         # Credential type definitions (the evidence vocabulary)
@@ -207,7 +207,7 @@ policy-fabric/
 - **Reference implementation.** Policy Fabric is provided in this repository to demonstrate the decoupling architecture. It is not a production governance system and ships without warranty.
 - **Not legal or compliance advice.** The framework mappings are informative, not a certification. Adopting Policy Fabric does not by itself establish conformance with NIST AI RMF, ISO/IEC 42001, the EU AI Act, or any other regime.
 - **You retain responsibility.** Operators remain responsible for verifying that their own legal and regulatory obligations are satisfied in their jurisdiction.
-- **Licensing.** Copyright MLCommons. All rights reserved. Licensing to be determined (see LICENSE).
+- **Licensing.** Copyright MLCommons. All rights reserved. Licensing to be determined (see [LICENSE](https://github.com/mlcommons/policy_fabric/blob/main/LICENSE.md)).
 
 ### Hands-on Tutorials
 
