@@ -23,6 +23,7 @@ ENGINE=<the address of the engine's machine>
 docker pull mlcommons/pdo_base_client:v3
 docker pull mlcommons/toy_guardian:v3             # the download guardian
 docker pull mlcommons/toy_inference_guardian:v3   # the inference guardian
+docker pull mlcommons/pdo_fl_server:v3            # the FL server, for the inference tutorial
 ```
 
 ## 2. Create the users' keys
@@ -48,7 +49,7 @@ until curl -s -o /dev/null http://127.0.0.1:8000/ || ! kill -0 $! 2>/dev/null; d
 grep 'Bootstrap complete' /tmp/pdo_webapp.log || tail -n 20 /tmp/pdo_webapp.log
 ```
 
-The app answers within a minute or two, and is ready if the `grep` then prints `Bootstrap complete.` If bootstrap fails, the app stops, and the end of its log says why. Open <http://127.0.0.1:8000>. The app listens on `127.0.0.1` only; to use another port than 8000, set `WEBAPP_PORT`, for example `WEBAPP_PORT=8080 nohup bash docker_start_webapp.sh ...`.
+The app answers within a minute or two, and is ready if the `grep` then prints `Bootstrap complete.` If bootstrap fails, the app stops, and the end of its log says why. Open <http://127.0.0.1:8000>. The app listens on `127.0.0.1` only; to use a port other than 8000, set `WEBAPP_PORT`, for example `WEBAPP_PORT=8080 nohup bash docker_start_webapp.sh ...`.
 
 The app runs in the container `policies_web_client`, from the copy of the web app in the image, not from your checkout. A container cannot start other containers, so `docker_start_webapp.sh` keeps running on the host and starts the guardians the app asks for. Their output goes to `tools/pdo_scratch/guardian_requests/guardian_deploy.log`.
 
