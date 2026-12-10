@@ -58,13 +58,13 @@ Everything runs against a single client identity at a time. You change roles by 
 
 > **🔁 "Switch identity" callout** — Whenever you see this, use the **Identity dropdown at the top-right of the navbar** and pick the username. The page reloads as that identity and returns you to the home page.
 
-!!! note "Useful terminologies"
+!!! note "Useful terminology"
 
     - **Guardian** — the service standing in front of an asset. This tutorial uses two kinds:
         - **Public** — hands the file to anyone who asks, with no policy at all. The script lives behind one of these, because the whole point of a script is that everyone can read the code being judged.
         - **Inference** — holds no data at all. The dataset is mounted into the **FL client** that runs beside it; the guardian only answers that client **yes or no**: may the script it was sent run? It says yes only against a capability naming the digest of exactly that code.
     - **Script asset** — a script registered as an asset. It has its own identity (a DID), and the credentials *about the code* live on it, exactly as a person's credentials live in their wallet. Its DID is also how the runner finds the public guardian to fetch the code from — one identity settles both.
-    - **Digest** — `sha256:<hex>` over the script's bytes. The policy approves a digest; every FL client re-computes it from the code it actually holds.
+    - **Digest** — `sha256:<hex>` over the script's bytes. The policy approves a digest; every FL client recomputes it from the code it actually holds.
     - **FL server** — the job board every site connects to. It knows nothing about PDO. It keeps which FL client holds which asset DID; a requester submits a **round** to it, and it hands each site's capability to the client holding that site's DID.
     - **FL client** — runs next to a guardian, inside one data holder's environment, and **holds that data holder's dataset**. It joins the FL server under its own **FL client ID**, together with the DID of the asset it holds. It is the party that turns a *claim* about code into something checked: it hashes the script it received and asks its guardian before running it.
     - **Site** — one dataset, held by one FL client, with one inference guardian deciding what may run over it.
@@ -110,7 +110,7 @@ Nothing here is a trust decision: holding a DID on the FL server gets you that D
 
 ---
 
-## Part 0 — Start the demo app
+## Part 0 — Start the Demo App
 
 ### Running in cloud via GitHub Codespaces
 
@@ -324,7 +324,7 @@ Note what is *not* accepted anywhere: the requester's wallet. It never becomes a
 
 *What's happening in the background:* the composed graph is set on **one** policy agent contract, each component with its own parameters. At request time the contract runs the components over the presentation: each card component decides for the script, AllowIfAll allows only if **both** and ScriptDigest allow for the same script, the capability issues the operation from that decision, and every credential the graph read is verified before it does.
 
-The two hospitals have agreed about nothing except, coincidentally, the same disease code and the same authority. Hospital B additionally demands to know who is asking.
+The two hospitals have agreed on nothing except, coincidentally, the same disease code and the same authority. Hospital B additionally demands to know who is asking.
 
 ---
 
