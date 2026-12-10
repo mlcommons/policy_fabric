@@ -70,7 +70,7 @@ bash docker_stop_policy_engine.sh
 docker rm -f asset_registry_container template_registry_container
 ```
 
-To start again, also after a reboot, run step 2. The engine keeps its contracts, wallets, issuers and policies in Docker volumes, and the asset registry its list of assets, so a start carries on with them. Each start gives the ledger a new `networkcert.pem`: send it to the client again. `site.toml` stays the same.
+To start again, including after a reboot, run step 2. The engine keeps its contracts, wallets, issuers and policies in Docker volumes, and the asset registry its list of assets, so a start carries on with them. Each start gives the ledger a new `networkcert.pem`: send it to the client again. `site.toml` stays the same.
 
 To start over empty, run `bash docker_reset_policy_engine.sh`, then step 2. It deletes what the engine holds, and the asset registry with its list, whose assets name the engine's contracts.
 
