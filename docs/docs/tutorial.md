@@ -1,6 +1,6 @@
 # End-to-End Tutorial: A Policy-Gated Dataset Example
 
-This tutorial walks you through the **entire flow using a web UI**. By the end of this tutorial, a **Dataset User** downloads a dataset from a **Guardian**. Specifically, the **Guardian** protects access to the dataset published by a **Dataset Owner**. The **Dataset Owner** has registered specific policies (i.e., rules) for downloading the dataset.  The **Dataset User** is able to perform the specific operation (i.e., download dataset) only when they present valid credentials (i.e., issued by authorities the owner accepts) and satisfy the **Dataset Owner's** policies.
+This tutorial walks you through the **entire flow using a web UI**. By the end of this tutorial, a **Dataset User** downloads a dataset from a **Guardian**. Specifically, the **Guardian** protects access to the dataset published by a **Dataset Owner**. The **Dataset Owner** has registered specific policies (i.e., rules) for downloading the dataset. The **Dataset User** is able to perform the specific operation (i.e., download dataset) only when they present valid credentials (i.e., issued by authorities the owner accepts) and satisfy the **Dataset Owner's** policies.
 
 ---
 
@@ -12,14 +12,14 @@ Three personas participate in this tutorial:
 
 - A **Trusted Issuer** who can provide digital credentials (e.g., university registrar, identity provider, government, etc.).
 - A **Dataset Owner** who publishes the dataset behind those policies (e.g., research institution, data broker, etc.).
-- A **Dataset User** who wants to download the dataset (e.g., researcher, student, company, etc.)
+- A **Dataset User** who wants to download the dataset (e.g., researcher, student, company, etc.).
   
 ### The policies for the dataset
 
 In this tutorial the **Dataset Owner** attaches the following **two policies** to the dataset. **Both** must hold for a **Dataset User** to download the dataset:
 
 1. **The Dataset User must reside in a specific country (i.e., geographic rule):** the user's physical residence address must be in an **allowed country** — in this tutorial it is **US**.
-2. **The Dataset User must be affiliated with a specific organization (i.e, institution rule):** the requester must belong to an **allowed institution** — in this tutorial it is **`did:example:best_university`**.
+2. **The Dataset User must be affiliated with a specific organization (i.e., institution rule):** the requester must belong to an **allowed institution** — in this tutorial it is **`did:example:best_university`**.
 
 ### What you'll do in this tutorial
 
@@ -41,7 +41,7 @@ Everything runs against a single client identity at a time. This means you chang
 
 > **🔁 "Switch identity" callout** — Whenever you see this, use the **Identity dropdown at the top-right of the navbar** and pick the username. The page reloads as that identity and returns you to the home page.
 
-!!! note "Useful terminologies"
+!!! note "Useful terminology"
 
     - **Wallet** — your personal container for credentials. It has a unique id (a **DID**) like `did:pdo:…`.
     - **Credential** — a signed statement about someone or something, such as the requester's *location* or *affiliation*.
@@ -76,7 +76,7 @@ The [Run the Components](guides/policy_engine.md) guides start everything: the p
 
 ## Part 1 — Dataset User extracts wallet DID
 
-We start with the **Dataset User** because the **VC Issuer** (Part 2) needs the **Dataset User's wallet DID** (i.e., the identity of the user the credentials belong to) before it can issue anything for them.
+We start with the **Dataset User** because the **Trusted Issuer** (Part 2) needs the **Dataset User's wallet DID** (i.e., the identity of the user the credentials belong to) before it can issue anything for them.
 
 > **🔁 Switch identity to `data_user`.**
 
@@ -91,7 +91,7 @@ We start with the **Dataset User** because the **VC Issuer** (Part 2) needs the 
 
 ---
 
-## Part 2 — VC Issuer creates authorities and issues the user's credentials
+## Part 2 — Trusted Issuer creates authorities and issues the user's credentials
 
 You'll create two authorities here: a **hand-signing** one, which signs two credentials about `data_user`, and a **system** one for session keys, which you set up once and otherwise leave alone — the app calls on it automatically later, in Part 4.
 
@@ -102,7 +102,7 @@ You'll create two authorities here: a **hand-signing** one, which signs two cred
 1. Go to **Authorities** (navbar) → **+ Create Authority**.
 2. **Name:** `University registry`. **Kind:** **Hand-signing**.
 3. Under **Credentials it signs**, check **Location** and **Affiliation**.
-4. **What it checks:** `Checks enrolment records before signing.` → **Create**.
+4. **What it checks:** `Checks enrollment records before signing.` → **Create**.
 
 *What's happening:* a **wallet** stores credentials; an **authority** holds signing keys, so anything it signs can be traced back to it and checked. Creating it also lists it in the **directory**, with the credentials it signs, so that a Dataset Owner can find it by name and accept it — nobody has to pass DIDs around.
 
@@ -137,13 +137,11 @@ You'll create two authorities here: a **hand-signing** one, which signs two cred
 
 Both credentials are now in `data_user`'s wallet. (Switch to `data_user` and open the wallet to see them under **Stored Credentials**, with who signed them.)
 
-**Important**: the signed credentials alone don't unlock access to the dataset. The policy protecting the dataset unlocks it only if the credentials contain suitable claims AND are signed by an authority the Dataset Owner accepts. You will set that up next, as the Dataset Owner.
-
 ---
 
 ## Part 3 — Dataset Owner publishes dataset behind policies
 
-Now the **Dataset Owner** stands up a guardian for storing the dataset, and registers the policies 
+Now the **Dataset Owner** stands up a guardian for storing the dataset, and registers the policies.
 
 > **🔁 Switch identity to `data_owner`.**
 
