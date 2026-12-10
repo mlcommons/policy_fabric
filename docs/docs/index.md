@@ -28,7 +28,7 @@ This has the following advantages:
 
 1. **Decoupled governance**: governance can evolve by updating policy objects, without touching the applications that enforce it. An application, following the Asset Guardian design, enforces policies by just consuming a capability package signed by an associated policy object. A capability package is only issued and signed if the encoded governance rules in the associated policy object are satisfied.
 2. **Interoperability and Consistency**: The policy engine, and the notion of policy-as-code objects, constitute a unified layer for processing and encoding governance requirements. Multiple organizations will be able to communicate with the same language/protocol when expressing governance rules, and applications indirectly enforce these governance rules using a common capability-based enforcement design.
-3. **Out-of-the-box privacy-preserving auditability**: The policy engine, by design, will record every interaction **without storing private information**. Records include the interactions of issuing a capability package in exchange for evidence submitted by requestors. So authorized auditors can use the policy engine to track what happened and who got access to what.
+3. **Out-of-the-box privacy-preserving auditability**: The policy engine, by design, will record every interaction **without storing private information**. Records include the interactions of issuing a capability package in exchange for evidence submitted by requesters. So authorized auditors can use the policy engine to track what happened and who got access to what.
 
 The next section introduces the main components described in the Policy Fabric blueprint.
 
@@ -53,7 +53,7 @@ The Policy Engine has to have the following properties:
 3. **Privacy-preserving auditability**: The policy engine should keep a record of policy executions so that auditors can revisit the history to check who got access to what. This history, however, should not be available for open inspection to the public; only authorized auditors can inspect.
 4. **Scalability and No single point of failure**: The policy engine should be able to serve policy execution requests efficiently and should be robust against downtime and network failures.
 
-The Policy Fabric's reference implementation uses the [Private Data Objects](https://arxiv.org/pdf/1807.05686) project's policy engine implementation. The policy engine here is mainly composed of a distributed ledger and a set of [trusted execution environments](https://en.wikipedia.org/wiki/Trusted_execution_environment) (TEEs). Policy objects are written as [OPA Rego](https://www.openpolicyagent.org/docs/policy-language) code, and are executed in TEEs that can provide confidentiality and integrity of execution. These executions are verified and recorded on the distributed ledger as private, encrypted blobs, so that authorized auditors can inspect them when required. The distributed ledger inherently provides the required scalability and decentralization of policy evaluation.
+Policy Fabric's reference implementation uses the [Private Data Objects](https://arxiv.org/pdf/1807.05686) project's policy engine implementation. The policy engine here is mainly composed of a distributed ledger and a set of [trusted execution environments](https://en.wikipedia.org/wiki/Trusted_execution_environment) (TEEs). Policy objects are written as [OPA Rego](https://www.openpolicyagent.org/docs/policy-language) code, and are executed in TEEs that can provide confidentiality and integrity of execution. These executions are verified and recorded on the distributed ledger as private, encrypted blobs, so that authorized auditors can inspect them when required. The distributed ledger inherently provides the required scalability and decentralization of policy evaluation.
 
 ### Asset Guardians
 
@@ -73,7 +73,7 @@ Given the described guardian enforcement flow above, policies can be updated wit
 
 ### Policy Objects
 
-A policy object is a versioned, executable artifact that encodes a governance requirement — who may access an asset, for which operations, and under what conditions. Instead of hard-coding access rules, usage restrictions, and audit requirements into each platform's infrastructure, a policy object expresses those requirements, in a form that a Policy Engine can load and evaluate.
+A policy object is a versioned, executable artifact that encodes a governance requirement — who may access an asset, for which operations, and under what conditions. Instead of hard-coding access rules, usage restrictions, and audit requirements into each platform's infrastructure, a policy object expresses those requirements in a form that a Policy Engine can load and evaluate.
 
 A policy object is described by a Policy Card. A Policy Card acts as a documentation of a policy object, such as identification, human-friendly description, and reference to the policy code that can be used to initiate a policy object on the policy engine. Documentation may contain declarative policy languages such as ODRL, and the executable code is written in OPA Rego. More information can be found in the next subsection.
 
@@ -102,12 +102,12 @@ A Policy Card is composed of its identification, the scope it governs, the rules
 
 Credentials in Policy Fabric are the evidence a user presents to a policy object when requesting access to a protected asset. A credential is structured information containing claims about its holder and an assertion from an authority about the trustworthiness of these claims.
 
-Therefore, below is the flow of a policy evaluation:
+Below is the flow of a policy evaluation:
 
-- The policy object is loaded in the policy engine as an executable code
-- The user's credentials are taken as input to the policy executable
+- The policy object is loaded in the policy engine as executable code.
+- The user's credentials are taken as input to the policy executable.
 - The policy executable will check the validity of the credentials; i.e., it will check if the credentials were signed (asserted) by authorities the asset owner accepts.
-- The policy executable will check for necessary claims in the credentials
+- The policy executable will check for necessary claims in the credentials.
 - Finally, if the credentials fulfill the policy logic, a capability package will be signed and issued by the policy object.
 - The capability package will be presented to the asset guardian. The guardian will verify the package and execute the operation it authorizes.
 
@@ -154,7 +154,7 @@ A policy card is a **graph of policy components**: small Rego components that pa
 - a **card component** checks the result against the owner's parameters and decides about the requester, or the script;
 - **ChannelKey** decides that the requester holds the session key the request names, and **ScriptDigest** that the script has the digest it names;
 - **AllowIfAll** joins decisions: it allows when all of them allow, and admits the values they have in common;
-- the graph's **capability**, a small adapter, makes one decision into the operation: `do_download` to the requester's session key, or `do_inference` for the digest of the script being run, when the decision allows, about one subject, and admits the value the request names.
+- the graph's **capability**, a small adapter, turns one decision into the operation: `do_download` to the requester's session key, or `do_inference` for the digest of the script being run, when the decision allows, about one subject, and admits the value the request names.
 
 The ethics approval card joins seven credentials about four subjects — the requester, their PI, the project and the approving committee — in three shared components before its card component checks the project's declared use. Cards on one asset compose into one graph whose AllowIfAll takes every card's decision, sharing the components they have in common, so the operation is issued only when every card holds for the same subject. An authority may also issue a joined credential directly, such as an IRB clearance: a graph input that accepts it presented skips the components that would produce it. A policy therefore lists every bundle of credentials that satisfies it, its **requirement alternatives**, and a requester presents one.
 
@@ -185,7 +185,7 @@ A wallet holds credentials about its holder and copies of credentials about othe
 | Held, not accepted here | Signed by an authority this asset does not accept |
 | Unreachable | No accepted authority can issue it |
 
-A few credentials are asserted by the requester themselves (`"selfAsserted": true` in the schema), such as a wallet's claim that it owns a script. No authority vouches for them; the component checks the signature against the wallet's key, which an authority did attest.
+A few credentials are asserted by the requester themselves (`"selfAsserted": true` in the schema), such as a wallet's claim that it owns a script. No authority vouches for them; the component checks the signature against the wallet's key, which an authority has attested.
 
 ## Repository Contents
 
@@ -238,7 +238,7 @@ The architecture is described in the position paper "Decentralized AI Governance
 
 The position is primarily informed by healthcare and biomedical research, where data governance is especially stringent. Contributors extending Policy Fabric into other domains should treat the following as open work:
 
-- Generalization. The decoupling principle's fit for finance, autonomous systems, and creative AI warrants further investigation; the finance and defence examples here are illustrative.
+- Generalization. The decoupling principle's fit for finance, autonomous systems, and creative AI warrants further investigation; the finance and defense examples here are illustrative.
 - Empirical evaluation. There is not yet a formal comparison of governance overhead under tightly-coupled versus decoupled architectures; such a study would strengthen the case.
 - Standardization. Converging on shared policy-object and credential standards requires sustained institutional coordination beyond the architecture itself, and a single universal policy language is explicitly not assumed — the abstraction admits ODRL, Rego, XACML, and domain extensions behind a common interface.
 - Engine trust. A centralized Policy Engine concentrates trust; the research suggests implementing it as a distributed ledger with TEE-based execution to preserve immutability, confidentiality, and fault tolerance.
